@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#141824"/>
+      <stop offset="100%" stop-color="#1f2437"/>
+    </linearGradient>
+    <linearGradient id="neon" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#25f4ee"/>
+      <stop offset="100%" stop-color="#fe2c55"/>
+    </linearGradient>
+  </defs>
+  <rect x="10" y="10" width="108" height="108" rx="28" fill="url(#bg)" stroke="url(#neon)" stroke-width="4"/>
+  <!-- Cat ears -->
+  <path d="M36 52 L42 28 L58 43 Z" fill="#25f4ee" opacity="0.92"/>
+  <path d="M92 52 L86 28 L70 43 Z" fill="#fe2c55" opacity="0.92"/>
+  <!-- Cat head -->
+  <ellipse cx="64" cy="68" rx="32" ry="27" fill="#232a40" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/>
+  <!-- Cyan + Rose offset music note / cat eyes -->
+  <circle cx="52" cy="65" r="5" fill="#25f4ee"/>
+  <circle cx="76" cy="65" r="5" fill="#fe2c55"/>
+  <circle cx="53.5" cy="63.5" r="1.8" fill="#ffffff"/>
+  <circle cx="77.5" cy="63.5" r="1.8" fill="#ffffff"/>
+  <!-- Nose & smile -->
+  <polygon points="64,71 60.5,75.5 67.5,75.5" fill="#ff9bb3"/>
+  <path d="M56 79 Q60 84 64 79 Q68 84 72 79" fill="none" stroke="#e8eefc" stroke-width="2.6" stroke-linecap="round"/>
+  <!-- Whiskers -->
+  <path d="M27 68 L41 70 M28 76 L41 75 M101 68 L87 70 M100 76 L87 75" stroke="#9aa8c7" stroke-width="2" stroke-linecap="round"/>
+</svg>

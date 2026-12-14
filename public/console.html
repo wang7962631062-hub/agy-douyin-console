@@ -1,0 +1,1304 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AGY抖音猫猫控制台</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --bg-card: #181c26;
+      --bg-elev: #202636;
+      --bg-input: #111520;
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #eef1f7;
+      --text-secondary: #9aa4b8;
+      --muted: #6e788d;
+      --accent: #fe2c55;
+      --accent-hover: #ff456b;
+      --cyan: #25f4ee;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --radius: 14px;
+      --radius-sm: 10px;
+      --shadow: 0 8px 28px rgba(0, 0, 0, 0.32);
+    }
+
+    html[data-theme="light"] {
+      --bg: #f4f6fb;
+      --bg-card: #ffffff;
+      --bg-elev: #f1f4fa;
+      --bg-input: #ffffff;
+      --border: rgba(15, 23, 42, 0.09);
+      --border-strong: rgba(15, 23, 42, 0.18);
+      --text: #0f172a;
+      --text-secondary: #475569;
+      --muted: #64748b;
+      --accent: #e11d48;
+      --accent-hover: #be123c;
+      --cyan: #0891b2;
+      --ok: #16a34a;
+      --warn: #d97706;
+      --err: #dc2626;
+      --shadow: 0 6px 20px rgba(15, 23, 42, 0.07);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 14px;
+      line-height: 1.55;
+      min-height: 100vh;
+    }
+
+    button, input, select { font: inherit; color: inherit; }
+
+    .app-shell {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 18px 16px 40px;
+    }
+
+    /* Topbar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 14px 18px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      margin-bottom: 14px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      flex-shrink: 0;
+    }
+    .brand-title {
+      font-size: 17px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Pills */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+    }
+    .pill .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+    .pill.ok { color: var(--ok); border-color: rgba(34, 197, 94, 0.35); background: rgba(34, 197, 94, 0.12); }
+    .pill.ok .dot { background: var(--ok); }
+    .pill.warn { color: var(--warn); border-color: rgba(245, 158, 11, 0.38); background: rgba(245, 158, 11, 0.13); }
+    .pill.warn .dot { background: var(--warn); }
+    .pill.err { color: var(--err); border-color: rgba(239, 68, 68, 0.4); background: rgba(239, 68, 68, 0.13); }
+    .pill.err .dot { background: var(--err); }
+    .pill.cyan { color: var(--cyan); border-color: rgba(37, 244, 238, 0.32); background: rgba(37, 244, 238, 0.1); }
+    .pill.cyan .dot { background: var(--cyan); }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 15px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elev);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.15s ease, opacity 0.15s ease;
+    }
+    .btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.11); }
+    html[data-theme="light"] .btn:hover:not(:disabled) { background: #e2e8f0; }
+    .btn:active:not(:disabled) { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn.primary { background: var(--accent); border-color: transparent; color: #fff; }
+    .btn.primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn.ok { background: rgba(34, 197, 94, 0.16); border-color: rgba(34, 197, 94, 0.45); color: var(--ok); }
+    .btn.ok:hover:not(:disabled) { background: rgba(34, 197, 94, 0.25); }
+    .btn.danger { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.4); color: var(--err); }
+    .btn.danger:hover:not(:disabled) { background: rgba(239, 68, 68, 0.24); }
+    .btn.sm { padding: 5px 11px; font-size: 12px; }
+
+    /* Alert Banner */
+    .alert-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 13px 16px;
+      border-radius: var(--radius);
+      margin-bottom: 14px;
+      border: 1px solid rgba(239, 68, 68, 0.48);
+      background: rgba(239, 68, 68, 0.13);
+    }
+    .alert-banner.show { display: flex; }
+    .alert-title { font-weight: 800; color: var(--err); font-size: 14px; }
+    .alert-desc { font-size: 12.5px; color: var(--text); margin-top: 2px; }
+
+    /* Tabs */
+    .nav-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .nav-tab {
+      padding: 9px 18px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-secondary);
+      font-weight: 700;
+      font-size: 13.5px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .nav-tab:hover { color: var(--text); border-color: var(--border-strong); }
+    .nav-tab.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: transparent;
+      box-shadow: 0 4px 14px rgba(254, 44, 85, 0.32);
+    }
+
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* Cards & Layout */
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 720px) {
+      .grid-3, .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+    }
+    .stat-label { font-size: 12px; color: var(--text-secondary); }
+    .stat-value { font-size: 21px; font-weight: 800; margin-top: 4px; }
+    .stat-hint { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+      margin-bottom: 14px;
+    }
+    .card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .card-title { font-size: 15.5px; font-weight: 800; margin: 0; }
+    .card-sub { font-size: 12.5px; color: var(--text-secondary); margin-top: 3px; }
+
+    /* Form rows */
+    .form-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 11px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      margin-bottom: 10px;
+    }
+    .form-label { font-weight: 700; font-size: 13.5px; }
+    .form-desc { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+    .input, .select {
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 7px 10px;
+      color: var(--text);
+      outline: none;
+    }
+    .input:focus, .select:focus { border-color: var(--accent); }
+    .input.sm { width: 88px; text-align: center; }
+    .input.md { width: 136px; text-align: center; }
+    .input.full { width: 100%; margin-top: 6px; }
+
+    /* Switch */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 46px;
+      height: 25px;
+      flex-shrink: 0;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: #475569;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.18s ease;
+    }
+    .slider::before {
+      content: "";
+      position: absolute;
+      width: 19px;
+      height: 19px;
+      left: 3px;
+      top: 3px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 0.18s ease;
+    }
+    .switch input:checked + .slider { background: var(--ok); }
+    .switch input:checked + .slider::before { transform: translateX(21px); }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+
+    /* QR Panel */
+    .qr-area {
+      display: flex;
+      gap: 18px;
+      align-items: center;
+      flex-wrap: wrap;
+      padding: 14px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+    }
+    .qr-box {
+      width: 164px;
+      height: 164px;
+      border-radius: 12px;
+      background: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px;
+      flex-shrink: 0;
+      color: #475569;
+      font-size: 12px;
+      text-align: center;
+      border: 1px solid var(--border);
+    }
+    .qr-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+    .steps-list {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+    .steps-list li { margin-bottom: 4px; }
+    .steps-list b { color: var(--text); }
+
+    .dy-error-box {
+      display: none;
+      margin-top: 10px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      background: rgba(245, 158, 11, 0.12);
+      color: var(--text);
+      font-size: 12.5px;
+      line-height: 1.5;
+      word-break: break-word;
+    }
+    .dy-error-box.show { display: block; }
+    .dy-log-box {
+      display: none;
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      white-space: pre-wrap;
+      word-break: break-all;
+      max-height: 92px;
+      overflow-y: auto;
+    }
+    .dy-log-box.show { display: block; }
+    .cookie-fallback {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+    }
+    .cookie-fallback summary {
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--text);
+      user-select: none;
+    }
+    .cookie-textarea {
+      width: 100%;
+      min-height: 68px;
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-input);
+      color: var(--text);
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 12px;
+      resize: vertical;
+      outline: none;
+    }
+    .cookie-textarea:focus { border-color: var(--accent); }
+
+    .progress-bar {
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      margin-top: 8px;
+    }
+    html[data-theme="light"] .progress-bar { background: #e2e8f0; }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--cyan), var(--accent));
+      transition: width 0.25s ease;
+    }
+
+    /* Lists */
+    .item-card {
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      margin-bottom: 10px;
+    }
+    .item-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .log-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+    .log-row:last-child { border-bottom: none; }
+    .log-time {
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 11.5px;
+      color: var(--muted);
+      white-space: nowrap;
+      margin-top: 2px;
+    }
+    .empty-box {
+      padding: 26px 16px;
+      text-align: center;
+      color: var(--muted);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 9999;
+      padding: 10px 16px;
+      border-radius: 10px;
+      background: #111827;
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.2s ease;
+      max-width: 380px;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <!-- Topbar -->
+  <header class="topbar">
+    <div class="brand">
+      <img class="brand-logo" src="/logo.svg" alt="logo">
+      <div>
+        <div class="brand-title">
+          AGY抖音猫猫控制台
+          <span class="pill ok"><span class="dot"></span>仅限内置浏览器（已禁外置）</span>
+        </div>
+        <div class="brand-sub">扫码一次全自动陪聊 · 定时刷视频图文互动 · 遇验证码自动停下叫你</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span id="pill-chat" class="pill"><span class="dot"></span>聊天未登录</span>
+      <span id="pill-roam" class="pill"><span class="dot"></span>放风待机</span>
+      <button id="btn-refresh" class="btn sm">↻ 刷新</button>
+      <button id="btn-theme" class="btn sm">🌓 主题</button>
+    </div>
+  </header>
+
+  <!-- CAPTCHA Banner -->
+  <div id="banner-captcha" class="alert-banner">
+    <div>
+      <div class="alert-title">⚠️ 刷抖音碰到验证码，已自动停手</div>
+      <div id="banner-captcha-desc" class="alert-desc">
+        绝不硬绕验证码。请在 Antigravity 内置浏览器窗格里手动划一下，然后点右侧恢复。
+      </div>
+    </div>
+    <button id="btn-resume-captcha" class="btn primary sm">我划完了，恢复放风</button>
+  </div>
+
+  <!-- 3 Simple Tabs -->
+  <nav class="nav-tabs">
+    <button class="nav-tab active" data-page="home">🏠 首页总控</button>
+    <button class="nav-tab" data-page="harvested">🔥 热评语料库</button>
+    <button class="nav-tab" data-page="activity">📜 实时动态</button>
+  </nav>
+
+  <!-- Tab 1: Unified Home -->
+  <section id="page-home" class="page active">
+    <!-- 3 Key Numbers -->
+    <div class="grid-3">
+      <div class="stat-card">
+        <div class="stat-label">抖音聊天桥（私聊 / 群聊）</div>
+        <div id="stat-chat" class="stat-value">未登录</div>
+        <div id="stat-chat-hint" class="stat-hint">扫码一次后开电脑自动在线</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">自动刷抖音放风</div>
+        <div id="stat-roam" class="stat-value">待机</div>
+        <div id="stat-roam-hint" class="stat-hint">仅用内置浏览器</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">今日评论额度</div>
+        <div id="stat-quota" class="stat-value">0 / 100</div>
+        <div id="stat-quota-hint" class="stat-hint">冷却就绪 · 间隔 30s</div>
+      </div>
+    </div>
+
+    <!-- Card 1: Douyin Chat QR Login & Auto Daemon -->
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">📱 第一步：抖音私聊 / 群聊全自动接入（dyonebot）</h3>
+          <div class="card-sub">扫一次码，以后只要电脑开着就自动收发私聊和群聊（接入 AGY哈基米控制台的人设与记忆）</div>
+        </div>
+        <span id="badge-dyonebot" class="pill">检查中</span>
+      </div>
+
+      <div class="qr-area">
+        <div id="qr-box" class="qr-box">
+          点击右侧按钮<br>在这里出二维码
+        </div>
+        <div style="flex:1;min-width:240px;">
+          <ol class="steps-list">
+            <li>点 <b>「生成登录二维码」</b>，用你的抖音小号 App 扫左边的码并在手机点确认。</li>
+            <li>扫完后会自动保存凭据并拉起全自动聊天桥（以后开机自动连，不用再扫）。</li>
+            <li>在「AGY哈基米控制台」勾好白名单好友/群，就能全自动收发聊天。</li>
+          </ol>
+          <div id="dyonebot-detail" style="margin-top:8px;font-size:12px;color:var(--muted);"></div>
+          <div id="dyonebot-error" class="dy-error-box"></div>
+          <div id="dyonebot-logs" class="dy-log-box"></div>
+          <div class="btn-row">
+            <button id="btn-qr-start" class="btn primary">📱 生成登录二维码</button>
+            <button id="btn-qr-stop" class="btn sm" style="display:none;">取消扫码</button>
+            <button id="btn-bridge-start" class="btn ok">▶️ 启动全自动聊天</button>
+            <button id="btn-bridge-stop" class="btn danger">⏹️ 停止聊天</button>
+          </div>
+          <details id="cookie-fallback" class="cookie-fallback">
+            <summary>🔑 扫码遇到 2046 安全验证？点这里改用 Cookie 登录</summary>
+            <div style="font-size:12px;color:var(--text-secondary);margin-top:6px;">
+              在已登录网页版抖音（douyin.com）的浏览器里按 <b>F12 → 网络(Network)</b> → 点任意请求 → 复制请求头里的完整 <b>cookie</b>（需含 <code>sessionid</code>）粘到下面保存即可。
+            </div>
+            <textarea id="dy-cookie-input" class="cookie-textarea" placeholder="粘贴完整的 Cookie 字符串（例如：ttwid=...; sessionid=...; ...）"></textarea>
+            <div class="btn-row" style="margin-top:8px;">
+              <button id="btn-cookie-save" class="btn ok sm">💾 保存 Cookie 并启动聊天</button>
+            </div>
+          </details>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 2: Auto Roaming (The 3 Simple Controls) -->
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">🐾 第二步：自动刷抖音放风（只控 3 件事：去不去 / 啥时候去 / 去多久）</h3>
+          <div id="roam-desc" class="card-sub">全程在 Antigravity 内置浏览器里刷视频、看热评、挑顺眼的发文字或无字梗图</div>
+        </div>
+        <span id="badge-roam" class="pill">待机</span>
+      </div>
+
+      <div class="form-row">
+        <div>
+          <div class="form-label">① 去不去：开启定时自动刷抖音</div>
+          <div id="roam-status-line" class="form-desc">打开后按下面设定的时段和间隔自己出发，到点自动收队</div>
+        </div>
+        <label class="switch">
+          <input id="roam-enabled" type="checkbox">
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:10px;">
+        <div class="form-row" style="margin-bottom:0;">
+          <div>
+            <div class="form-label">② 啥时候去（允许时段）</div>
+            <div class="form-desc">例如 09:00-23:30</div>
+          </div>
+          <input id="roam-window" class="input md" type="text" value="09:00-23:30">
+        </div>
+        <div class="form-row" style="margin-bottom:0;">
+          <div>
+            <div class="form-label">② 多久去一趟（分钟）</div>
+            <div class="form-desc">两趟之间的间隔</div>
+          </div>
+          <input id="roam-interval" class="input sm" type="number" min="5" max="1440" value="30">
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:10px;">
+        <div class="form-row" style="margin-bottom:0;">
+          <div>
+            <div class="form-label">③ 每次去多久（分钟）</div>
+            <div class="form-desc">到点自动停，不赖着</div>
+          </div>
+          <input id="roam-duration" class="input sm" type="number" min="1" max="120" value="10">
+        </div>
+        <div class="form-row" style="margin-bottom:0;">
+          <div>
+            <div class="form-label">③ 单趟最多看 / 评几条</div>
+            <div class="form-desc">挑有梗的再回，不刷屏</div>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <input id="roam-max-videos" class="input" type="number" min="1" max="60" value="12" style="width:62px;text-align:center;" title="最多看几条">
+            <span style="color:var(--muted);">/</span>
+            <input id="roam-max-comments" class="input" type="number" min="0" max="30" value="4" style="width:62px;text-align:center;" title="最多评几条">
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:10px;">
+        <div class="form-row" style="margin-bottom:0;">
+          <div>
+            <div class="form-label">发无字梗图表情包</div>
+            <div class="form-desc">画面感强时优先甩图评</div>
+          </div>
+          <label class="switch">
+            <input id="roam-use-memes" type="checkbox" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="form-row" style="margin-bottom:0;">
+          <div>
+            <div class="form-label">免审批直接发评</div>
+            <div class="form-desc">关闭则仅看视频不公开发评</div>
+          </div>
+          <label class="switch">
+            <input id="cfg-allow-comment" type="checkbox" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:10px;">
+        <div class="form-row" style="margin-bottom:0;">
+          <div>
+            <div class="form-label">每日评论总上限（条）</div>
+            <div class="form-desc">每天零点自动清零</div>
+          </div>
+          <input id="cfg-daily-limit" class="input sm" type="number" min="0" max="200" value="100">
+        </div>
+        <div class="form-row" style="margin-bottom:0;">
+          <div>
+            <div class="form-label">发评冷却间隔（秒）</div>
+            <div class="form-desc">两条评论最少隔几秒</div>
+          </div>
+          <input id="cfg-min-interval" class="input sm" type="number" min="5" max="86400" value="30">
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-row" style="margin-bottom:0;">
+          <div style="flex:1;">
+            <div class="form-label">想看的关键词（可留空，默认刷推荐流）</div>
+            <input id="roam-keywords" class="input full" type="text" placeholder="比如：猫猫, 搞笑, AI">
+          </div>
+        </div>
+        <div class="form-row" style="margin-bottom:0;">
+          <div style="flex:1;">
+            <div class="form-label">自动划走的关键词</div>
+            <input id="roam-skip" class="input full" type="text" value="直播, 带货, 小黄车, 广告">
+          </div>
+        </div>
+      </div>
+
+      <div class="progress-bar"><div id="quota-bar" class="progress-fill" style="width:0%"></div></div>
+
+      <div class="btn-row">
+        <button id="btn-save-all" class="btn primary">💾 保存全部设置</button>
+        <button id="btn-roam-start" class="btn ok">🚀 立刻去逛一趟</button>
+        <button id="btn-roam-stop" class="btn danger">🛑 立刻叫停</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tab 2: Harvested Top Comments -->
+  <section id="page-harvested" class="page">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">🔥 自动攒的高赞热评语料库</h3>
+          <div class="card-sub">刷抖音顺手存下来的真人神评，点一下就能复制喂给「说人话」技能</div>
+        </div>
+        <div class="btn-row" style="margin-top:0;">
+          <button id="btn-copy-harvested" class="btn primary sm">📋 复制前 20 条</button>
+          <button id="btn-clear-harvested" class="btn danger sm">清空</button>
+        </div>
+      </div>
+      <input id="harvest-search" class="input full" type="text" placeholder="搜索热评关键词或视频标题..." style="margin-top:0;margin-bottom:12px;">
+      <div id="harvested-list">
+        <div class="empty-box">暂无采集到的热评语料。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tab 3: Live Activity -->
+  <section id="page-activity" class="page">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">📜 实时动态日志</h3>
+          <div class="card-sub">猫猫什么时候出门、看了啥、发了哪条评、有没有撞验证，全记在这里</div>
+        </div>
+        <button id="btn-clear-activity" class="btn danger sm">清空日志</button>
+      </div>
+      <div id="activity-list">
+        <div class="empty-box">暂无动态日志。</div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+(function () {
+  var state = {
+    page: 'home',
+    status: null,
+    harvested: [],
+    activity: [],
+    qrScanning: false,
+  };
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function fmtTime(iso) {
+    if (!iso) return '-';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso);
+    var p = function (n) { return String(n).padStart(2, '0'); };
+    return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+  }
+
+  var toastTimer = null;
+  function toast(msg) {
+    var el = document.getElementById('toast');
+    el.textContent = String(msg || '');
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 3000);
+  }
+
+  try {
+    var savedTheme = localStorage.getItem('agy-douyin-theme');
+    if (savedTheme === 'light' || savedTheme === 'dark') {
+      document.documentElement.dataset.theme = savedTheme;
+      document.documentElement.style.colorScheme = savedTheme;
+      window.__dyUserPickedTheme = true;
+    }
+  } catch (_) {}
+
+  async function api(reqPath, method, bodyObj) {
+    var m = (method || 'GET').toUpperCase();
+    if (typeof window.__dyMcpApiCall === 'function') {
+      var r = await window.__dyMcpApiCall(reqPath, m, bodyObj);
+      if (!r || !r.ok) {
+        throw new Error((r && r.json && r.json.error) || ('请求失败 (' + (r && r.status) + ')'));
+      }
+      return r.json || {};
+    }
+    var opts = { method: m, headers: {} };
+    if (bodyObj !== undefined && m !== 'GET' && m !== 'HEAD') {
+      opts.headers['Content-Type'] = 'application/json';
+      opts.body = JSON.stringify(bodyObj);
+    }
+    var fetchFn = (window.sidecar && typeof window.sidecar.fetch === 'function')
+      ? window.sidecar.fetch
+      : window.fetch.bind(window);
+    var resp = await fetchFn(reqPath, opts);
+    var json = await resp.json().catch(function () { return {}; });
+    if (!resp.ok || json.ok === false) {
+      throw new Error(json.error || ('请求失败 (' + resp.status + ')'));
+    }
+    return json;
+  }
+
+  window.setConsolePage = function (pageName) {
+    var map = { overview: 'home', safety: 'home', drafts: 'home', home: 'home', harvested: 'harvested', activity: 'activity' };
+    var target = map[pageName] || 'home';
+    state.page = target;
+    document.querySelectorAll('.nav-tab').forEach(function (btn) {
+      btn.classList.toggle('active', btn.dataset.page === target);
+    });
+    document.querySelectorAll('.page').forEach(function (sec) {
+      sec.classList.toggle('active', sec.id === 'page-' + target);
+    });
+    if (target === 'harvested') loadHarvested();
+    if (target === 'activity') loadActivity();
+  };
+
+  function renderDyonebot(dy) {
+    if (!dy) return;
+    state.qrScanning = Boolean(dy.qrRunning);
+
+    var pillChat = document.getElementById('pill-chat');
+    var badgeDy = document.getElementById('badge-dyonebot');
+    var statChat = document.getElementById('stat-chat');
+    var statChatHint = document.getElementById('stat-chat-hint');
+
+    var clsMap = { running: 'ok', scanning: 'warn', ready: 'cyan', need_login: 'warn', not_installed: 'err' };
+    var c = clsMap[dy.phase] || '';
+    pillChat.className = 'pill ' + c;
+    pillChat.innerHTML = '<span class="dot"></span>' + esc(dy.phaseText || '未知');
+    badgeDy.className = 'pill ' + c;
+    badgeDy.textContent = dy.phaseText || '未知';
+
+    if (dy.bridgeRunning) {
+      statChat.textContent = '运行中';
+      statChatHint.textContent = '已自动连入 AGY哈基米控制台（开电脑即在线）';
+    } else if (dy.qrRunning) {
+      statChat.textContent = '等扫码';
+      statChatHint.textContent = '请拿抖音小号扫下方二维码';
+    } else if (dy.loggedIn) {
+      statChat.textContent = '已登录';
+      statChatHint.textContent = '已存 ' + (dy.cookieCount || 0) + ' 项凭据，点下方即可启动';
+    } else {
+      statChat.textContent = '未登录';
+      statChatHint.textContent = '点下方按钮扫一次码即可';
+    }
+
+    var qrBox = document.getElementById('qr-box');
+    if (dy.qrRunning && dy.qrDataUrl) {
+      qrBox.innerHTML = '<img src="' + dy.qrDataUrl + '" alt="抖音扫码登录">';
+    } else if (dy.qrRunning) {
+      qrBox.innerHTML = '正在向抖音申请<br>最新二维码...<br>请等 3 秒';
+    } else if (dy.bridgeRunning) {
+      qrBox.innerHTML = '<div style="color:#16a34a;font-weight:800;font-size:14px;">✅ 已登录并运行中<br><span style="font-weight:400;font-size:12px;color:#475569;">无需重复扫码</span></div>';
+    } else if (dy.loggedIn) {
+      qrBox.innerHTML = '<div style="color:#0891b2;font-weight:800;font-size:13px;">✅ 已有登录态<br><span style="font-weight:400;font-size:12px;color:#475569;">可直接点启动聊天</span></div>';
+    } else {
+      qrBox.innerHTML = '点击右侧<br>「生成登录二维码」<br>在这里直接扫码';
+    }
+
+    document.getElementById('btn-qr-stop').style.display = dy.qrRunning ? 'inline-flex' : 'none';
+    document.getElementById('btn-qr-start').textContent = dy.qrRunning ? '⏳ 等待扫码中...' : (dy.loggedIn ? '🔄 重新扫码换号' : '📱 生成登录二维码');
+    document.getElementById('btn-qr-start').disabled = Boolean(dy.qrRunning);
+    document.getElementById('btn-bridge-start').disabled = Boolean(dy.bridgeRunning || !dy.loggedIn);
+    document.getElementById('btn-bridge-stop').disabled = !dy.bridgeRunning;
+
+    var detailParts = [];
+    if (dy.qrUpdatedAt) detailParts.push('二维码更新于 ' + fmtTime(dy.qrUpdatedAt) + '（约 60 秒自动换新）');
+    if (dy.bridgeStartedAt && dy.bridgeRunning) detailParts.push('聊天桥启动于 ' + fmtTime(dy.bridgeStartedAt));
+    document.getElementById('dyonebot-detail').textContent = detailParts.join(' · ');
+
+    var recent = Array.isArray(dy.recentLogs) ? dy.recentLogs : [];
+    var logFailure = '';
+    for (var i = recent.length - 1; i >= 0; i -= 1) {
+      if (/LOGIN_FAILED|error_code=|RuntimeError|失败/i.test(recent[i])) {
+        logFailure = recent[i];
+        break;
+      }
+    }
+    var errText = dy.qrLastError || dy.bridgeLastError || (!dy.loggedIn ? logFailure : '');
+    var errBox = document.getElementById('dyonebot-error');
+    if (errText && !dy.bridgeRunning) {
+      var is2046 = /2046/.test(errText);
+      errBox.innerHTML = (is2046
+        ? '<b>⚠️ 抖音触发了安全验证 (error_code=2046)：</b>' + esc(errText) + '<br><span style="color:var(--text-secondary);">建议先在抖音 App 完成安全验证、稍等几分钟再扫，或直接展开下方「改用 Cookie 登录」。</span>'
+        : '<b>⚠️ 最近异常：</b>' + esc(errText));
+      errBox.classList.add('show');
+      if (is2046 && !dy.loggedIn && !window.__dyAutoOpenedCookieFallback) {
+        window.__dyAutoOpenedCookieFallback = true;
+        var fb = document.getElementById('cookie-fallback');
+        if (fb) fb.open = true;
+      }
+    } else {
+      errBox.classList.remove('show');
+      errBox.textContent = '';
+    }
+
+    var logBox = document.getElementById('dyonebot-logs');
+    if ((dy.qrRunning || errText) && recent.length > 0 && !dy.bridgeRunning) {
+      logBox.textContent = recent.slice(-4).join('\n');
+      logBox.classList.add('show');
+    } else {
+      logBox.classList.remove('show');
+      logBox.textContent = '';
+    }
+  }
+
+  function renderStatus(st) {
+    if (!st) return;
+    state.status = st;
+    var b = st.browser || {};
+    var cfg = st.config || {};
+    var q = st.quota || {};
+    var roamData = st.roam || {};
+    var rCfg = roamData.config || cfg.roam || {};
+    var rRt = roamData.runtime || {};
+    var rDec = roamData.decision || {};
+    var activeId = document.activeElement ? document.activeElement.id : '';
+
+    if (st.dyonebot) renderDyonebot(st.dyonebot);
+
+    // Captcha alert
+    var hasCaptcha = Boolean(b.captchaRequired || rRt.state === 'paused_captcha');
+    document.getElementById('banner-captcha').classList.toggle('show', hasCaptcha);
+    if (b.captchaReason) {
+      document.getElementById('banner-captcha-desc').textContent =
+        b.captchaReason + '。请在 Antigravity 内置浏览器窗格里手动划完验证，再点右侧恢复。';
+    }
+
+    // Roam status
+    var rKey = rRt.state || 'idle';
+    var rLabels = {
+      idle: rCfg.enabled ? '定时待命中' : '已关闭',
+      queued: '排队出发',
+      running: '正在刷抖音',
+      paused_captcha: '遇验证码暂停',
+      paused_login: '待扫码暂停',
+      stopped: '已叫停',
+    };
+    var rClasses = {
+      idle: rCfg.enabled ? 'cyan' : '',
+      queued: 'warn',
+      running: 'ok',
+      paused_captcha: 'err',
+      paused_login: 'warn',
+      stopped: 'warn',
+    };
+    var rLabel = rLabels[rKey] || '待机';
+    var rCls = rClasses[rKey] || '';
+
+    var pillRoam = document.getElementById('pill-roam');
+    pillRoam.className = 'pill ' + rCls;
+    pillRoam.innerHTML = '<span class="dot"></span>放风：' + rLabel;
+
+    var badgeRoam = document.getElementById('badge-roam');
+    badgeRoam.className = 'pill ' + rCls;
+    badgeRoam.textContent = rLabel;
+
+    document.getElementById('stat-roam').textContent = rLabel;
+    var roamHint = rDec.message || (rCfg.enabled ? ('允许时段 ' + (rCfg.window || '09:00-23:30')) : '总开关已关');
+    if (rRt.currentRun) {
+      roamHint = '已看 ' + (rRt.currentRun.videosSeen || 0) + '/' + (rRt.currentRun.maxVideos || 12)
+        + ' 条 · 已评 ' + (rRt.currentRun.commentsPosted || 0) + '/' + (rRt.currentRun.maxComments || 4)
+        + ' · 剩 ' + Math.ceil((rRt.remainingSec || 0) / 60) + ' 分钟';
+    }
+    document.getElementById('stat-roam-hint').textContent = roamHint;
+    document.getElementById('roam-status-line').textContent =
+      (rRt.lastFinishedAt ? ('上次收队 ' + fmtTime(rRt.lastFinishedAt) + ' · ') : '') + roamHint;
+
+    // Quota stats
+    var limit = q.limit != null ? q.limit : 100;
+    var used = q.used || 0;
+    document.getElementById('stat-quota').textContent = used + ' / ' + limit;
+    document.getElementById('stat-quota-hint').textContent =
+      (q.cooldownRemainingSec > 0 ? ('冷却中剩 ' + q.cooldownRemainingSec + 's') : '冷却就绪') +
+      ' · 最小间隔 ' + (cfg.minIntervalSec || 30) + 's';
+    var pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
+    document.getElementById('quota-bar').style.width = pct + '%';
+
+    // Sync inputs only when not editing
+    document.getElementById('roam-enabled').checked = Boolean(rCfg.enabled);
+    if (activeId !== 'roam-window') document.getElementById('roam-window').value = rCfg.window || '09:00-23:30';
+    if (activeId !== 'roam-interval') document.getElementById('roam-interval').value = String(rCfg.intervalMin != null ? rCfg.intervalMin : 30);
+    if (activeId !== 'roam-duration') document.getElementById('roam-duration').value = String(rCfg.durationMin != null ? rCfg.durationMin : 10);
+    if (activeId !== 'roam-max-videos') document.getElementById('roam-max-videos').value = String(rCfg.maxVideosPerRun != null ? rCfg.maxVideosPerRun : 12);
+    if (activeId !== 'roam-max-comments') document.getElementById('roam-max-comments').value = String(rCfg.maxCommentsPerRun != null ? rCfg.maxCommentsPerRun : 4);
+    if (activeId !== 'roam-keywords') document.getElementById('roam-keywords').value = Array.isArray(rCfg.keywords) ? rCfg.keywords.join(', ') : '';
+    if (activeId !== 'roam-skip') document.getElementById('roam-skip').value = Array.isArray(rCfg.skipKeywords) ? rCfg.skipKeywords.join(', ') : '';
+    document.getElementById('roam-use-memes').checked = rCfg.useMemes !== false;
+    document.getElementById('cfg-allow-comment').checked = Boolean(cfg.allowPublicComment);
+    if (activeId !== 'cfg-daily-limit') document.getElementById('cfg-daily-limit').value = String(cfg.dailyCommentLimit != null ? cfg.dailyCommentLimit : 100);
+    if (activeId !== 'cfg-min-interval') document.getElementById('cfg-min-interval').value = String(cfg.minIntervalSec != null ? cfg.minIntervalSec : 30);
+  }
+
+  function renderHarvested() {
+    var list = document.getElementById('harvested-list');
+    if (!state.harvested || state.harvested.length === 0) {
+      list.innerHTML = '<div class="empty-box">暂无采集到的热评语料。</div>';
+      return;
+    }
+    list.innerHTML = state.harvested.map(function (item) {
+      return '<div class="item-card">' +
+        '<div class="item-meta">' +
+          '<div><b>' + esc(item.commentAuthor || '抖音网友') + '</b> · <span class="pill cyan">👍 ' + esc(item.likes || '0') + '</span></div>' +
+          '<span>' + esc(fmtTime(item.harvestedAt)) + '</span>' +
+        '</div>' +
+        '<div style="font-size:14px;margin:6px 0 8px;">' + esc(item.text) + '</div>' +
+        '<div class="item-meta">' +
+          '<span>来源：' + esc((item.videoTitle || item.videoUrl || '-').slice(0, 60)) + '</span>' +
+          '<div class="btn-row" style="margin-top:0;">' +
+            '<button class="btn sm" data-action="copy-one" data-text="' + esc(item.text) + '">复制</button>' +
+            '<button class="btn danger sm" data-action="del-one" data-id="' + esc(item.id) + '">删除</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  function renderActivity() {
+    var list = document.getElementById('activity-list');
+    if (!state.activity || state.activity.length === 0) {
+      list.innerHTML = '<div class="empty-box">暂无动态日志。</div>';
+      return;
+    }
+    list.innerHTML = state.activity.map(function (e) {
+      var cls = e.level === 'ok' ? 'ok' : (e.level === 'warn' ? 'warn' : (e.level === 'error' ? 'err' : ''));
+      return '<div class="log-row">' +
+        '<span class="log-time">' + esc(fmtTime(e.at)) + '</span>' +
+        '<span class="pill ' + cls + '" style="padding:1px 8px;">' + esc(e.category || 'sys') + '</span>' +
+        '<div style="flex:1;">' +
+          '<div>' + esc(e.message) + '</div>' +
+          (e.detail ? '<div style="font-size:11.5px;color:var(--muted);">' + esc(e.detail) + '</div>' : '') +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  async function loadStatus() {
+    try {
+      var res = await api('/api/status?qr=1', 'GET');
+      renderStatus(res);
+    } catch (err) {
+      toast('刷新失败：' + err.message);
+    }
+  }
+
+  async function loadHarvested() {
+    try {
+      var q = document.getElementById('harvest-search').value.trim();
+      var res = await api('/api/harvested?q=' + encodeURIComponent(q), 'GET');
+      state.harvested = res.items || [];
+      renderHarvested();
+    } catch (err) {
+      toast('加载语料失败：' + err.message);
+    }
+  }
+
+  async function loadActivity() {
+    try {
+      var res = await api('/api/activity?limit=80', 'GET');
+      state.activity = res.entries || [];
+      renderActivity();
+    } catch (err) {
+      toast('加载日志失败：' + err.message);
+    }
+  }
+
+  // Tab switch
+  document.querySelectorAll('.nav-tab').forEach(function (btn) {
+    btn.addEventListener('click', function () { window.setConsolePage(btn.dataset.page); });
+  });
+
+  document.getElementById('btn-refresh').addEventListener('click', function () {
+    loadStatus();
+    if (state.page === 'harvested') loadHarvested();
+    if (state.page === 'activity') loadActivity();
+    toast('已刷新');
+  });
+
+  document.getElementById('btn-theme').addEventListener('click', function () {
+    window.__dyUserPickedTheme = true;
+    var cur = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+    document.documentElement.dataset.theme = cur;
+    document.documentElement.style.colorScheme = cur;
+    try { localStorage.setItem('agy-douyin-theme', cur); } catch (_) {}
+  });
+
+  // dyonebot QR & bridge buttons
+  document.getElementById('btn-qr-start').addEventListener('click', async function () {
+    try {
+      var res = await api('/api/dyonebot/qr/start', 'POST', {});
+      if (res.status) renderDyonebot(res.status);
+      toast('正在生成二维码，稍等 3 秒即可扫码');
+      setTimeout(loadStatus, 2500);
+      setTimeout(loadStatus, 5500);
+    } catch (err) {
+      toast(err.message);
+    }
+  });
+
+  document.getElementById('btn-qr-stop').addEventListener('click', async function () {
+    try {
+      var res = await api('/api/dyonebot/qr/stop', 'POST', {});
+      if (res.status) renderDyonebot(res.status);
+      toast('已取消扫码');
+    } catch (err) {
+      toast(err.message);
+    }
+  });
+
+  document.getElementById('btn-bridge-start').addEventListener('click', async function () {
+    try {
+      var res = await api('/api/dyonebot/bridge/start', 'POST', {});
+      if (res.status) renderDyonebot(res.status);
+      toast('全自动抖音聊天桥已启动');
+    } catch (err) {
+      toast(err.message);
+    }
+  });
+
+  document.getElementById('btn-bridge-stop').addEventListener('click', async function () {
+    try {
+      var res = await api('/api/dyonebot/bridge/stop', 'POST', {});
+      if (res.status) renderDyonebot(res.status);
+      toast('已停止聊天桥');
+    } catch (err) {
+      toast(err.message);
+    }
+  });
+
+  document.getElementById('btn-cookie-save').addEventListener('click', async function () {
+    var input = document.getElementById('dy-cookie-input');
+    var raw = (input && input.value || '').trim();
+    if (!raw) return toast('请先粘贴完整 Cookie 字符串');
+    try {
+      var res = await api('/api/dyonebot/cookie', 'POST', { cookie: raw });
+      if (input) input.value = '';
+      if (res.status) renderDyonebot(res.status);
+      await loadStatus();
+      toast('Cookie 已保存（' + (res.cookieCount || 0) + ' 项），正在启动全自动聊天桥');
+    } catch (err) {
+      toast(err.message);
+    }
+  });
+
+  // Unified save button
+  document.getElementById('btn-save-all').addEventListener('click', async function () {
+    try {
+      var payload = {
+        allowPublicComment: document.getElementById('cfg-allow-comment').checked,
+        approvalMode: 'auto_within_quota',
+        dailyCommentLimit: Number(document.getElementById('cfg-daily-limit').value),
+        minIntervalSec: Number(document.getElementById('cfg-min-interval').value),
+        roam: {
+          enabled: document.getElementById('roam-enabled').checked,
+          window: document.getElementById('roam-window').value.trim(),
+          intervalMin: Number(document.getElementById('roam-interval').value),
+          durationMin: Number(document.getElementById('roam-duration').value),
+          maxVideosPerRun: Number(document.getElementById('roam-max-videos').value),
+          maxCommentsPerRun: Number(document.getElementById('roam-max-comments').value),
+          useMemes: document.getElementById('roam-use-memes').checked,
+          keywords: document.getElementById('roam-keywords').value.trim(),
+          skipKeywords: document.getElementById('roam-skip').value.trim(),
+        },
+      };
+      await api('/api/settings', 'POST', payload);
+      await loadStatus();
+      toast('设置已全部保存生效');
+    } catch (err) {
+      toast('保存失败：' + err.message);
+    }
+  });
+
+  document.getElementById('btn-roam-start').addEventListener('click', async function () {
+    try {
+      var res = await api('/api/roam/start-now', 'POST', {});
+      await loadStatus();
+      toast(res.message || '猫猫已出发刷抖音');
+    } catch (err) {
+      await loadStatus();
+      toast(err.message);
+    }
+  });
+
+  document.getElementById('btn-roam-stop').addEventListener('click', async function () {
+    try {
+      await api('/api/roam/stop', 'POST', {});
+      await loadStatus();
+      toast('已叫停，正在收队');
+    } catch (err) {
+      toast(err.message);
+    }
+  });
+
+  document.getElementById('btn-resume-captcha').addEventListener('click', async function () {
+    try {
+      await api('/api/roam/resume-captcha', 'POST', {});
+      await loadStatus();
+      toast('已恢复放风待命');
+    } catch (err) {
+      toast(err.message);
+    }
+  });
+
+  // Harvested & Activity actions
+  var searchTimer = null;
+  document.getElementById('harvest-search').addEventListener('input', function () {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(loadHarvested, 200);
+  });
+
+  document.getElementById('btn-copy-harvested').addEventListener('click', async function () {
+    if (!state.harvested || state.harvested.length === 0) return toast('语料库是空的');
+    var txt = state.harvested.slice(0, 20).map(function (it, idx) {
+      return (idx + 1) + '. [' + (it.likes || 0) + '赞] ' + it.text;
+    }).join('\n');
+    try {
+      await navigator.clipboard.writeText(txt);
+      toast('已复制前 ' + Math.min(20, state.harvested.length) + ' 条热评');
+    } catch (_) {
+      toast('剪贴板受限，请手动选中复制');
+    }
+  });
+
+  document.getElementById('btn-clear-harvested').addEventListener('click', async function () {
+    try {
+      await api('/api/harvested', 'DELETE');
+      await loadHarvested();
+      toast('已清空语料库');
+    } catch (err) {
+      toast(err.message);
+    }
+  });
+
+  document.getElementById('harvested-list').addEventListener('click', async function (ev) {
+    var btn = ev.target.closest('button[data-action]');
+    if (!btn) return;
+    if (btn.dataset.action === 'copy-one') {
+      try {
+        await navigator.clipboard.writeText(btn.dataset.text || '');
+        toast('已复制');
+      } catch (_) { toast('剪贴板受限'); }
+    } else if (btn.dataset.action === 'del-one') {
+      try {
+        await api('/api/harvested/' + encodeURIComponent(btn.dataset.id), 'DELETE');
+        await loadHarvested();
+        toast('已删除');
+      } catch (err) { toast(err.message); }
+    }
+  });
+
+  document.getElementById('btn-clear-activity').addEventListener('click', async function () {
+    try {
+      await api('/api/activity', 'DELETE');
+      await loadActivity();
+      toast('已清空日志');
+    } catch (err) {
+      toast(err.message);
+    }
+  });
+
+  // Boot + smart polling (faster while waiting for QR scan)
+  loadStatus();
+  setInterval(function () {
+    if (document.hidden) return;
+    loadStatus();
+    if (state.page === 'activity') loadActivity();
+  }, 3000);
+})();
+</script>
+</body>
+</html>

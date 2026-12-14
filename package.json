@@ -1,0 +1,21 @@
+{
+  "name": "agy-douyin-console",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AGY抖音猫猫控制台：Antigravity 独立插件，提供合规持久化可见浏览器桥接、草稿审批队列、每日限额/冷却闸门与热评语料采集。",
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node src/bridge.js",
+    "mcp:console": "node src/mcp-console-app.js",
+    "mcp:douyin": "node src/mcp-douyin.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "^2.0.4",
+    "@modelcontextprotocol/sdk": "^1.25.0",
+    "playwright-core": "^1.52.0",
+    "zod": "^4.0.0"
+  }
+}

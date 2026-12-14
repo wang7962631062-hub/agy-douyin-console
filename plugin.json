@@ -1,0 +1,13 @@
+{
+  "name": "agy-douyin-console",
+  "displayName": "AGY抖音猫猫控制台",
+  "version": "1.0.0",
+  "author": "Antigravity User",
+  "description": "AGY抖音猫猫控制台：合规可见浏览器桥接与安全审批面板，支持持久化登录抖音、刷看视频、采集热评语料、草稿人工审批发布与每日限额/冷却保护（零逆向、零绕过验证码）。",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "打开 AGY抖音猫猫控制台，启动持久化抖音浏览器",
+    "看看当前抖音视频和热评区，顺便帮我采集几条有梗的评论语料",
+    "给当前抖音视频起草一条自然说人话的评论，提交到草稿箱等我审核"
+  ]
+}

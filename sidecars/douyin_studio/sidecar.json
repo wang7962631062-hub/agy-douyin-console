@@ -1,0 +1,21 @@
+{
+  "command": "node",
+  "args": ["main.mjs"],
+  "restart_policy": "always",
+  "display_name": "AGY抖音猫猫控制台",
+  "description": "AGY抖音猫猫控制台 —— 合规持久化可见浏览器桥接、草稿审批队列、每日限额保护与热评语料采集面板。",
+  "has_web_ui": true,
+  "agent_permissions": {
+    "allows_user_interactions": false
+  },
+  "ui_config": {
+    "display_name": "AGY抖音猫猫控制台",
+    "views": [
+      {
+        "path": "/",
+        "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE",
+        "title": "AGY抖音猫猫控制台"
+      }
+    ]
+  }
+}

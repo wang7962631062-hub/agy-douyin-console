@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "console": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/src/mcp-console-app.js"
+      ]
+    },
+    "douyin": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/src/mcp-douyin.js"
+      ]
+    }
+  }
+}
