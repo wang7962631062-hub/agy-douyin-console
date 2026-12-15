@@ -284,16 +284,16 @@ export function createDouyinBrowserBridge({ browserProfileDir, store }) {
     const targetUrl = isAllowedDouyinUrl(url) ? String(url).trim() : DOUYIN_HOME;
     const cfg = store.getConfig();
 
-    if (cfg.forbidExternalBrowser !== false || cfg.browserChannel === 'builtin_only') {
+    if (cfg.forbidExternalBrowser === true || cfg.browserChannel === 'builtin_only') {
       store.appendActivity({
         level: 'warn',
         category: 'safety',
-        message: '已拦截外置浏览器启动：严格禁令开启（所有抖音操作仅走 Antigravity 内置浏览器）',
+        message: '已拦截持久化浏览器启动：当前配置为仅限内置浏览器模式 (builtin_only)',
       });
       return {
         ok: false,
         forbiddenExternalBrowser: true,
-        error: '严格禁令生效中：严禁启动本机外置 Edge/Chrome 浏览器！请使用 Antigravity 内置浏览器（browser 子 Agent）完成所有抖音浏览与评论操作。',
+        error: '当前配置为「仅限内置浏览器」(builtin_only / forbidExternalBrowser=true)。如需启用持久化浏览器，请在控制台切换浏览器模式后再试。',
       };
     }
 
@@ -1073,13 +1073,80 @@ export function createDouyinBrowserBridge({ browserProfileDir, store }) {
     };
   }
 
+  async function interactCurrentVideo(action = 'like') {
+    const act = String(action || '').trim().toLowerCase();
+    if (act !== 'like' && act !== 'favorite') {
+      return { ok: false, error: `不支持的浏览器点赞/收藏动作：${act}` };
+    }
+    const check = await ensureOpenAndCleanPage();
+    if (!check.ok) return check;
+    const { page, gates } = check;
+    if (gates.loginRequired && !gates.loggedIn) {
+      return {
+        ok: false,
+        loginRequired: true,
+        error: '检测到抖音尚未登录，请先在持久化浏览器窗口中扫码后再点赞/收藏。',
+      };
+    }
+
+    const selectors = act === 'like'
+      ? [
+        '[data-e2e="feed-active-video"] [data-e2e="video-player-digg"]',
+        '.swiper-slide-active [data-e2e="video-player-digg"]',
+        '[data-e2e="video-player-digg"]',
+      ]
+      : [
+        '[data-e2e="feed-active-video"] [data-e2e="video-player-collect"]',
+        '.swiper-slide-active [data-e2e="video-player-collect"]',
+        '[data-e2e="video-player-collect"]',
+      ];
+
+    let targetLoc = null;
+    for (const sel of selectors) {
+      const loc = page.locator(sel).first();
+      if (await loc.isVisible({ timeout: 600 }).catch(() => false)) {
+        targetLoc = loc;
+        break;
+      }
+    }
+    if (!targetLoc) {
+      return { ok: false, error: `当前页面未找到可见的${act === 'like' ? '点赞' : '收藏'}按钮` };
+    }
+
+    const stateAttr = await targetLoc.getAttribute('data-e2e-state').catch(() => '');
+    const alreadyActive = /digged|collected|active|true/i.test(String(stateAttr || ''));
+    if (!alreadyActive) {
+      await targetLoc.click({ timeout: 2500 });
+      await sleep(500);
+    }
+
+    const afterGates = await inspectPageGates(page);
+    if (afterGates.captchaRequired) {
+      return {
+        ok: false,
+        captchaRequired: true,
+        captchaReason: afterGates.captchaReason,
+        error: `执行${act === 'like' ? '点赞' : '收藏'}后检测到抖音验证码（${afterGates.captchaReason}），已暂停！请手动划完验证。`,
+      };
+    }
+    return {
+      ok: true,
+      action: act,
+      clicked: !alreadyActive,
+      alreadyActive,
+      url: page.url(),
+    };
+  }
+
   return {
+    isBrowserOpen,
     launchBrowser,
     closeBrowser,
     getBrowserStatus,
     readCurrentVideo,
     nextVideo,
     searchVideos,
+    interactCurrentVideo,
     postCommentInBrowser,
   };
 }

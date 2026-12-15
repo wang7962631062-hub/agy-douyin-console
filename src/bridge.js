@@ -508,10 +508,19 @@ export function createDouyinBridgeServer({ dataDir = resolveDataDir(), portOverr
           const { run, cfg } = roam.startRunRecord({
             triggerSource: force ? 'agent_force' : (decision.triggerSource || 'scheduled'),
           });
+          const browserMode = (cfg.forbidExternalBrowser === true || cfg.browserChannel === 'builtin_only')
+            ? 'builtin_only'
+            : 'persistent';
+          const socialOnly = Boolean(cfg.roam?.backgroundSocialOnly && run.triggerSource === 'scheduled');
+          const personaPrompt = persona.compilePersonaPrompt();
+          const socialSummary = social.getSocialSummary();
           sendJson({
             ok: true,
             shouldRoam: true,
+            browserMode,
+            socialOnly,
             run,
+            prompt: roam.buildRoamPrompt(run, cfg, { personaPrompt, socialSummary }),
             budget: {
               durationMin: run.durationMin,
               deadlineAt: run.deadlineAt,
@@ -527,12 +536,13 @@ export function createDouyinBridgeServer({ dataDir = resolveDataDir(), portOverr
               allowShare: cfg.roam?.allowShare !== false,
               allowProactiveChat: cfg.roam?.allowProactiveChat !== false,
               autoCollectLexicon: cfg.roam?.autoCollectLexicon !== false,
+              backgroundSocialOnly: Boolean(cfg.roam?.backgroundSocialOnly),
               tasteProfile: cfg.roam?.tasteProfile || '',
               keywords: cfg.roam?.keywords || [],
               skipKeywords: cfg.roam?.skipKeywords || [],
             },
-            personaPrompt: persona.compilePersonaPrompt(),
-            social: social.getSocialSummary(),
+            personaPrompt,
+            social: socialSummary,
             roam: roam.getStatus(bSt),
           });
           return;
@@ -565,6 +575,20 @@ export function createDouyinBridgeServer({ dataDir = resolveDataDir(), portOverr
           const note = String(body?.note || body?.reason || '').trim().slice(0, 200);
           const commentText = String(body?.commentText || '').trim().slice(0, 200);
 
+          let browserActionResult = null;
+          const cfgNow = store.getConfig();
+          const usePersistent = cfgNow.forbidExternalBrowser !== true && cfgNow.browserChannel !== 'builtin_only';
+          if ((action === 'like' || action === 'favorite') && usePersistent && body?.executeInBrowser !== false && browser.isBrowserOpen()) {
+            browserActionResult = await browser.interactCurrentVideo(action);
+            if (!browserActionResult.ok) {
+              if (browserActionResult.captchaRequired) {
+                roam.recordCaptchaPause(browserActionResult.captchaReason);
+              }
+              sendJson(browserActionResult, browserActionResult.captchaRequired ? 423 : 400);
+              return;
+            }
+          }
+
           const progressDelta = {
             incrementVideos: (action === 'view' || action === 'skip') ? 1 : 0,
             incrementSkipped: action === 'skip' ? 1 : 0,
@@ -579,8 +603,8 @@ export function createDouyinBridgeServer({ dataDir = resolveDataDir(), portOverr
             quota = store.recordCommentPosted({
               videoUrl,
               videoTitle,
-              text: commentText || note || '[内置浏览器评论]',
-              source: 'builtin_browser',
+              text: commentText || note || '[浏览器评论]',
+              source: usePersistent ? 'persistent_browser' : 'builtin_browser',
             });
           }
 
@@ -598,7 +622,13 @@ export function createDouyinBridgeServer({ dataDir = resolveDataDir(), portOverr
             message: `${labelMap[action]}：${videoTitle || videoUrl || '(未命名视频)'}${author ? ` (@${author})` : ''}`,
             detail: commentText || note || videoUrl,
           });
-          sendJson({ ok: true, action, roamStatus, ...(quota ? { quota } : {}) });
+          sendJson({
+            ok: true,
+            action,
+            ...(browserActionResult ? { browserAction: browserActionResult } : {}),
+            roamStatus,
+            ...(quota ? { quota } : {}),
+          });
           return;
         }
 
@@ -613,8 +643,12 @@ export function createDouyinBridgeServer({ dataDir = resolveDataDir(), portOverr
             roam.recordCaptchaPause(result.captchaReason);
           }
           const roamStatus = roam.recordProgress({ incrementVideos: result.ok ? 1 : 0 });
-          if (result.ok && Array.isArray(result.comments) && result.comments.length > 0 && store.getConfig()?.roam?.autoCollectLexicon !== false) {
-            persona.harvestLexiconFromComments(result.comments, { videoTitle: result.title || '' });
+          const readComments = Array.isArray(result.video?.comments)
+            ? result.video.comments
+            : (Array.isArray(result.comments) ? result.comments : []);
+          const readTitle = result.video?.title || result.title || '';
+          if (result.ok && readComments.length > 0 && store.getConfig()?.roam?.autoCollectLexicon !== false) {
+            persona.harvestLexiconFromComments(readComments, { videoTitle: readTitle });
           }
           sendJson({ ...result, roamStatus }, result.ok ? 200 : (result.captchaRequired ? 423 : 400));
           return;
@@ -724,6 +758,16 @@ export function createDouyinBridgeServer({ dataDir = resolveDataDir(), portOverr
           if (body?.dailyCommentLimit !== undefined) patch.dailyCommentLimit = Number(body.dailyCommentLimit);
           if (body?.minIntervalSec !== undefined) patch.minIntervalSec = Number(body.minIntervalSec);
           if (body?.autoHarvestComments !== undefined) patch.autoHarvestComments = Boolean(body.autoHarvestComments);
+          if (body?.browserChannel !== undefined) {
+            patch.browserChannel = String(body.browserChannel || 'auto').trim();
+            patch.forbidExternalBrowser = patch.browserChannel === 'builtin_only';
+          }
+          if (body?.forbidExternalBrowser !== undefined) {
+            patch.forbidExternalBrowser = Boolean(body.forbidExternalBrowser);
+          }
+          if (body?.cdpUrl !== undefined) {
+            patch.cdpUrl = String(body.cdpUrl || '').trim();
+          }
           if (body?.roam && typeof body.roam === 'object') {
             patch.roam = normalizeRoamConfig({ ...cur.roam, ...body.roam });
           }
@@ -734,7 +778,7 @@ export function createDouyinBridgeServer({ dataDir = resolveDataDir(), portOverr
           store.appendActivity({
             level: 'ok',
             category: 'roam',
-            message: `已保存设置（自动放风=${next.roam.enabled ? '开' : '关'}, 主动社交=${next.social.proactiveEnabled ? '开' : '关'}, 点赞/收藏/分享=${next.roam.allowLike ? '赞' : ''}${next.roam.allowFavorite ? '藏' : ''}${next.roam.allowShare ? '享' : ''}）`,
+            message: `已保存设置（自动放风=${next.roam.enabled ? '开' : '关'}, 后台仅回消息=${next.roam.backgroundSocialOnly ? '开' : '关'}, 浏览器=${next.forbidExternalBrowser ? 'builtin_only' : next.browserChannel}, 主动社交=${next.social.proactiveEnabled ? '开' : '关'}）`,
           });
           const bSt = await browser.getBrowserStatus({ refreshDom: false });
           sendJson({
@@ -1269,7 +1313,7 @@ export function createDouyinBridgeServer({ dataDir = resolveDataDir(), portOverr
         // 8. 系统浏览器打开免密控制台（受外置浏览器禁令保护）
         if (req.method === 'POST' && pathname === '/api/open-browser') {
           const cfg = store.getConfig();
-          if (cfg.forbidExternalBrowser !== false || cfg.browserChannel === 'builtin_only') {
+          if (cfg.forbidExternalBrowser === true || cfg.browserChannel === 'builtin_only') {
             sendJson({
               ok: false,
               forbiddenExternalBrowser: true,

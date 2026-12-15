@@ -521,7 +521,7 @@
       <div>
         <div class="brand-title">
           AGY抖音猫猫控制台
-          <span class="pill ok"><span class="dot"></span>仅限内置浏览器</span>
+          <span id="pill-browser-mode" class="pill ok"><span class="dot"></span>持久化浏览器</span>
           <span id="pill-persona" class="pill cyan"><span class="dot"></span>人设 v1</span>
         </div>
         <div class="brand-sub">主动找好友/群聊搭话 · 挑食刷视频点赞收藏评论分享 · 爬取词库与自我迭代人设</div>
@@ -540,7 +540,7 @@
     <div>
       <div class="alert-title">⚠️ 刷抖音碰到验证码，已自动停手</div>
       <div id="banner-captcha-desc" class="alert-desc">
-        绝不硬绕验证码。请在 Antigravity 内置浏览器窗格里手动划一下，然后点右侧恢复。
+        绝不硬绕验证码。请在抖音浏览器窗口里手动划一下，然后点右侧恢复。
       </div>
     </div>
     <button id="btn-resume-captcha" class="btn primary sm">我划完了，恢复放风</button>
@@ -566,7 +566,7 @@
       <div class="stat-card">
         <div class="stat-label">自动刷抖音放风</div>
         <div id="stat-roam" class="stat-value">待机</div>
-        <div id="stat-roam-hint" class="stat-hint">仅用内置浏览器</div>
+        <div id="stat-roam-hint" class="stat-hint">持久化浏览器 · 后台消息优先</div>
       </div>
       <div class="stat-card">
         <div class="stat-label">今日主动社交 / 分享</div>
@@ -643,13 +643,43 @@
 
       <div class="form-row">
         <div>
-          <div class="form-label">① 去不去：开启定时自动刷抖音</div>
+          <div class="form-label">① 去不去：开启定时自动放风 / 后台巡检</div>
           <div id="roam-status-line" class="form-desc">打开后按下面设定的时段和间隔自己出发，到点自动收队</div>
         </div>
         <label class="switch">
           <input id="roam-enabled" type="checkbox">
           <span class="slider"></span>
         </label>
+      </div>
+
+      <div class="form-row">
+        <div>
+          <div class="form-label">💬 后台定时仅回群聊/私聊（刷视频仅前台/手动触发）</div>
+          <div class="form-desc">开启后：后台定时只走 dyonebot 巡检群聊 @ 提及和私聊、不弹浏览器；点下方「立刻去逛一趟」或在对话喊猫猫时再用持久化浏览器刷视频。关闭后：后台定时也会自动刷视频。</div>
+        </div>
+        <label class="switch">
+          <input id="roam-bg-social-only" type="checkbox">
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="form-row" style="flex-wrap:wrap;gap:10px;">
+        <div style="flex:1;min-width:220px;">
+          <div class="form-label">🌐 刷视频浏览器模式（持久化资料目录长期保活登录）</div>
+          <div id="browser-status-line" class="form-desc">持久化可见浏览器（独立资料目录，不依赖 Hub 窗口）</div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+          <select id="cfg-browser-channel" class="input" style="width:auto;min-width:170px;">
+            <option value="auto">持久化浏览器（自动 Edge/Chrome）</option>
+            <option value="msedge">Microsoft Edge（持久化）</option>
+            <option value="chrome">Google Chrome（持久化）</option>
+            <option value="cdp">CDP 调试地址接管</option>
+            <option value="builtin_only">仅 Antigravity 内置浏览器</option>
+          </select>
+          <input id="cfg-cdp-url" class="input md" type="text" placeholder="http://127.0.0.1:9222" style="display:none;width:185px;">
+          <button id="btn-browser-launch" class="btn sm ok" type="button">🌐 启动/置顶抖音浏览器</button>
+          <button id="btn-browser-close" class="btn sm" type="button">⏹️ 关闭浏览器</button>
+        </div>
       </div>
 
       <div class="grid-2" style="margin-bottom:10px;">
@@ -1429,12 +1459,37 @@
       + ' · 分享' + (socCfg.allowShareVideos !== false ? '开' : '关')
       + (socQ.inQuietHours ? ' (勿扰时段)' : '');
 
+    // Browser mode pill & status line
+    var isBuiltinOnly = Boolean(cfg.forbidExternalBrowser === true || cfg.browserChannel === 'builtin_only');
+    var bPill = document.getElementById('pill-browser-mode');
+    if (bPill) {
+      if (isBuiltinOnly) {
+        bPill.className = 'pill warn';
+        bPill.innerHTML = '<span class="dot"></span>仅限内置浏览器';
+      } else {
+        bPill.className = 'pill ' + (b.open ? 'ok' : 'cyan');
+        bPill.innerHTML = '<span class="dot"></span>' + (b.open ? ('持久化浏览器·已开' + (b.loggedIn ? '(已登录)' : '')) : '持久化浏览器·待命');
+      }
+    }
+    var bLine = document.getElementById('browser-status-line');
+    if (bLine) {
+      if (isBuiltinOnly) {
+        bLine.textContent = '当前为仅限 Antigravity 内置浏览器模式（后台新会话需在 Hub 打开才能加载网页）';
+      } else if (b.open) {
+        bLine.textContent = '已运行 (' + (b.mode || cfg.browserChannel || 'auto') + ') · ' + (b.loggedIn ? ('已登录' + (b.accountName ? ('：' + b.accountName) : '')) : '等待扫码登录') + (b.currentUrl ? (' · ' + b.currentUrl) : '');
+      } else {
+        bLine.textContent = '未启动（' + (cfg.browserChannel || 'auto') + ' 持久化资料目录，首次扫码后长期保活，后台无人值守不依赖 Hub 窗口）';
+      }
+    }
+
     // Captcha banner
     var hasCaptcha = Boolean(b.captchaRequired || rRt.state === 'paused_captcha');
     document.getElementById('banner-captcha').classList.toggle('show', hasCaptcha);
     if (b.captchaReason) {
       document.getElementById('banner-captcha-desc').textContent =
-        b.captchaReason + '。请在 Antigravity 内置浏览器窗格里手动划完验证，再点右侧恢复。';
+        b.captchaReason + (isBuiltinOnly
+          ? '。请在 Antigravity 内置浏览器窗格里手动划完验证，再点右侧恢复。'
+          : '。请在弹出的持久化抖音浏览器窗口里手动划完验证，再点右侧恢复。');
     }
 
     // Roam badges
@@ -1472,6 +1527,16 @@
     // Home inputs sync: 仅首次加载或显式保存/刷新且无未保存改动时才回填，彻底杜绝轮询弹回
     if (!state.hydrated.home || (forceSyncForms && !state.dirty.home)) {
       document.getElementById('roam-enabled').checked = Boolean(rCfg.enabled);
+      document.getElementById('roam-bg-social-only').checked = Boolean(rCfg.backgroundSocialOnly);
+      var chVal = (cfg.forbidExternalBrowser === true || cfg.browserChannel === 'builtin_only')
+        ? 'builtin_only'
+        : (cfg.browserChannel || 'auto');
+      document.getElementById('cfg-browser-channel').value = chVal;
+      var cdpInput = document.getElementById('cfg-cdp-url');
+      if (cdpInput) {
+        cdpInput.value = cfg.cdpUrl || '';
+        cdpInput.style.display = chVal === 'cdp' ? '' : 'none';
+      }
       document.getElementById('roam-window').value = rCfg.window || '09:00-23:30';
       document.getElementById('roam-interval').value = String(rCfg.intervalMin != null ? rCfg.intervalMin : 30);
       document.getElementById('roam-duration').value = String(rCfg.durationMin != null ? rCfg.durationMin : 10);
@@ -1937,16 +2002,41 @@
     } catch (err) { toast(err.message); }
   });
 
+  // Browser mode & launch actions
+  document.getElementById('cfg-browser-channel').addEventListener('change', function () {
+    var cdpEl = document.getElementById('cfg-cdp-url');
+    if (cdpEl) cdpEl.style.display = this.value === 'cdp' ? '' : 'none';
+  });
+  document.getElementById('btn-browser-launch').addEventListener('click', async function () {
+    try {
+      var res = await api('/api/browser/launch', 'POST', { url: 'https://www.douyin.com/?recommend=1' });
+      await loadStatus();
+      toast(res.loggedIn ? '持久化抖音浏览器已就绪（已登录）' : '持久化抖音浏览器已启动，如未登录请扫码一次即可长期保活');
+    } catch (e) { toast('启动失败：' + e.message); }
+  });
+  document.getElementById('btn-browser-close').addEventListener('click', async function () {
+    try {
+      await api('/api/browser/close', 'POST', {});
+      await loadStatus();
+      toast('已关闭持久化抖音浏览器');
+    } catch (e) { toast(e.message); }
+  });
+
   // Home save & roam actions
   document.getElementById('btn-save-all').addEventListener('click', async function () {
     try {
+      var chosenChannel = document.getElementById('cfg-browser-channel').value;
       var payload = {
         allowPublicComment: document.getElementById('cfg-allow-comment').checked,
         approvalMode: 'auto_within_quota',
         dailyCommentLimit: Number(document.getElementById('cfg-daily-limit').value),
         minIntervalSec: Number(document.getElementById('cfg-min-interval').value),
+        browserChannel: chosenChannel,
+        forbidExternalBrowser: chosenChannel === 'builtin_only',
+        cdpUrl: document.getElementById('cfg-cdp-url').value.trim(),
         roam: {
           enabled: document.getElementById('roam-enabled').checked,
+          backgroundSocialOnly: document.getElementById('roam-bg-social-only').checked,
           window: document.getElementById('roam-window').value.trim(),
           intervalMin: Number(document.getElementById('roam-interval').value),
           durationMin: Number(document.getElementById('roam-duration').value),

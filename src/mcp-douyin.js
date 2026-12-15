@@ -409,8 +409,8 @@ export function createDouyinMcpServer() {
   server.registerTool(
     'dy_record_interaction',
     {
-      title: '记录抖音刷视频互动（划走/点赞/收藏/评论/分享）',
-      description: '在 Antigravity 内置浏览器刷抖音时，向控制台回报本条视频的处理结果：不好笑划走 (skip)、点赞 (like)、收藏 (favorite)、评论 (comment) 或分享 (share)，同步更新放风进度、评论配额与实时动态。',
+      title: '记录并执行抖音刷视频互动（划走/点赞/收藏/评论/分享）',
+      description: '刷抖音时向控制台回报本条视频的处理结果：不好笑划走 (skip)、点赞 (like)、收藏 (favorite)、评论 (comment) 或分享 (share)，同步更新放风进度、评论配额与实时动态。在持久化浏览器已启动时，调用 like / favorite 会自动真实点击页面上的点赞/收藏图标。',
       inputSchema: z.object({
         action: z.enum(['view', 'skip', 'like', 'favorite', 'comment', 'share']).describe('动作类型'),
         videoUrl: z.string().optional().describe('视频 URL'),
@@ -418,9 +418,10 @@ export function createDouyinMcpServer() {
         author: z.string().optional().describe('视频作者'),
         note: z.string().optional().describe('原因或简短评价（如“广告直接划走”、“小猫太抽象了点赞收藏”）'),
         commentText: z.string().optional().describe('如 action=comment，可记录发表的评论文本'),
+        executeInBrowser: z.boolean().optional().describe('持久化浏览器打开时，like/favorite 是否同时执行页面点击（默认 true）'),
       }),
     },
-    async ({ action, videoUrl = '', videoTitle = '', author = '', note = '', commentText = '' }) => {
+    async ({ action, videoUrl = '', videoTitle = '', author = '', note = '', commentText = '', executeInBrowser = true }) => {
       const r = await callBridge('api/roam/interaction', 'POST', {
         action,
         videoUrl,
@@ -428,6 +429,7 @@ export function createDouyinMcpServer() {
         author,
         note,
         commentText,
+        executeInBrowser,
       });
       return toToolResult(r.data, !r.ok);
     },

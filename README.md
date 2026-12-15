@@ -1,10 +1,11 @@
 # AGY抖音猫猫控制台 (`agy-douyin-console`)
 
-独立 **Antigravity** 插件（支持左侧主栏全屏视图 + 对话右侧 Aux Pane + Sidecar 本地代理），把「抖音好友/群聊主动社交（dyonebot）」「内置浏览器挑食刷视频与全套互动」「好玩视频主动分享」「主动爬取词库与人设自我迭代」「自定义人设」整合在一个控制台里。
+独立 **Antigravity** 插件（支持左侧主栏全屏视图 + 对话右侧 Aux Pane + Sidecar 本地代理），把「抖音好友/群聊主动社交（dyonebot）」「持久化浏览器挑食刷视频与全套互动」「后台仅巡检消息 / 前台刷视频解耦」「好玩视频主动分享」「主动爬取词库与人设自我迭代」「自定义人设」整合在一个控制台里。
 
 ## 核心功能
 
-- **严格仅限 Antigravity 内置浏览器（零外置弹窗）**：内置 `rules/NO_EXTERNAL_BROWSER.md` 禁令，所有刷视频、划走、点赞、收藏、看热评、发图文评论操作一律通过 Antigravity 内置 `browser` 子 Agent 完成，绝不拉起本机 Edge / Chrome。
+- **合规持久化浏览器优先（后台无人值守不依赖 Hub 窗口）**：默认使用插件自带的 Playwright 持久化可见浏览器（自动检测 Edge / Chrome，或支持 CDP 接管，独立资料目录 `~/.gemini/agy-douyin-console/browser-profile` 扫码一次长期保活），彻底避免后台会话触发 `conversation is not open in any Hub window`；控制台也支持按需切回「仅 Antigravity 内置浏览器」模式。
+- **后台定时仅回消息 / 前台触发刷视频解耦（`roam.backgroundSocialOnly`）**：控制台一键开启后，后台定时任务只通过本地 `dyonebot` HTTP API 巡检并回复白名单群聊 `@` 提及与好友私聊（不弹浏览器）；点「立刻去逛一趟」或前台喊猫猫时再用持久化浏览器挑食刷推荐流、点赞、收藏、发文字/无字梗图评论与分享。关闭该开关即可后台无人值守自动刷视频。
 - **抖音好友 / 群聊读取与主动说话（`💬 主动社交与分享`）**：
   - 面板内一键扫码或粘贴 Cookie + `bd-ticket-guard` 发信密钥托管 `dyonebot`；
   - 内置 `7523` 群聊仅自己可见风控熔断告警与一键解除保护（配合 `dyonebot` 熔断器防止顶着风控续期）；
@@ -38,7 +39,7 @@ npm install
 
 - `agy-douyin-console_console`：`open_douyin_console`（注册客户端左侧主栏与右侧面板入口，支持 `home` / `social` / `persona` / `harvested` / `activity` 页签）
 - `agy-douyin-console_douyin`：
-  - 基础与放风：`dy_status`、`dy_roam_check`、`dy_roam_finish`、`dy_record_interaction`
+  - 基础与放风：`dy_status`、`dy_launch_browser`、`dy_roam_check`、`dy_roam_finish`、`dy_record_interaction`（持久化模式下同步执行点赞/收藏点击）
   - 主动社交与分享：`dy_list_contacts`、`dy_get_chat_history`、`dy_proactive_chat`、`dy_share_video`
   - 人设与词库：`dy_get_persona`、`dy_collect_lexicon`、`dy_evolve_persona`
   - 语料与草稿：`dy_read_current_video`、`dy_next_video`、`dy_search_videos`、`dy_draft_comment`、`dy_post_comment`、`dy_list_drafts`、`dy_list_harvested`

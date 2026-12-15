@@ -23,8 +23,8 @@ export const DEFAULT_CONFIG = Object.freeze({
   approvalMode: 'draft_approval', // 'draft_approval' | 'auto_within_quota'
   dailyCommentLimit: 5,
   minIntervalSec: 60,
-  forbidExternalBrowser: true,
-  browserChannel: 'builtin_only', // 'builtin_only' | 'auto' | 'msedge' | 'chrome' | 'cdp'
+  forbidExternalBrowser: false,
+  browserChannel: 'auto', // 'auto' | 'msedge' | 'chrome' | 'cdp' | 'builtin_only'
   cdpUrl: '',
   autoHarvestComments: true,
   roam: DEFAULT_ROAM_CONFIG,
@@ -57,8 +57,8 @@ export function normalizeConfig(raw = {}) {
   const validChannels = new Set(['builtin_only', 'auto', 'msedge', 'chrome', 'cdp']);
   const browserChannel = validChannels.has(String(src.browserChannel || ''))
     ? String(src.browserChannel)
-    : 'builtin_only';
-  const forbidExternalBrowser = src.forbidExternalBrowser !== false;
+    : 'auto';
+  const forbidExternalBrowser = src.forbidExternalBrowser === true;
   const cdpUrl = String(src.cdpUrl || '').trim();
   const consoleToken = String(src.consoleToken || '').trim();
 
