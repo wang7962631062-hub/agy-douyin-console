@@ -11,6 +11,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_ROAM_CONFIG, normalizeRoamConfig } from './roam.js';
+import { DEFAULT_SOCIAL_CONFIG, normalizeSocialConfig } from './social.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -27,6 +28,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   cdpUrl: '',
   autoHarvestComments: true,
   roam: DEFAULT_ROAM_CONFIG,
+  social: DEFAULT_SOCIAL_CONFIG,
 });
 
 export function resolveDataDir(explicitDir = '') {
@@ -71,6 +73,7 @@ export function normalizeConfig(raw = {}) {
     cdpUrl,
     autoHarvestComments: src.autoHarvestComments !== false,
     roam: normalizeRoamConfig(src.roam),
+    social: normalizeSocialConfig(src.social),
     ...(consoleToken ? { consoleToken } : {}),
   };
 }

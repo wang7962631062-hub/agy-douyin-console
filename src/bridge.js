@@ -23,6 +23,8 @@ import { createConsoleStore } from './store.js';
 import { createDouyinBrowserBridge } from './douyin-browser.js';
 import { createRoamManager, normalizeRoamConfig } from './roam.js';
 import { createDyonebotManager } from './dyonebot-manager.js';
+import { createPersonaManager } from './persona.js';
+import { createSocialManager, normalizeSocialConfig } from './social.js';
 
 function safeTokenEq(expected, provided) {
   const a = Buffer.from(String(expected || ''), 'utf8');
@@ -129,7 +131,9 @@ export function createDouyinBridgeServer({ dataDir = resolveDataDir(), portOverr
   const paths = ensureRuntimeInitialized(dataDir);
   const store = createConsoleStore({ dataDir: paths.dataDir, stateDir: paths.stateDir });
   const browser = createDouyinBrowserBridge({ browserProfileDir: paths.browserProfileDir, store });
-  const roam = createRoamManager({ stateDir: paths.stateDir, store, browser });
+  const persona = createPersonaManager({ stateDir: paths.stateDir, store });
+  const social = createSocialManager({ stateDir: paths.stateDir, store });
+  const roam = createRoamManager({ stateDir: paths.stateDir, store, browser, persona, social });
   const dyonebot = createDyonebotManager({ store });
   const consoleToken = paths.consoleToken;
   const initialCfg = store.getConfig();
@@ -326,6 +330,8 @@ export function createDouyinBridgeServer({ dataDir = resolveDataDir(), portOverr
           const pendingDrafts = store.listDrafts({ status: 'pending', limit: 200 }).length;
           const allDrafts = store.listDrafts({ status: 'all', limit: 200 }).length;
           const harvestedCount = store.listHarvested({ limit: 300 }).length;
+          const personaOverview = persona.getOverview();
+          const socialSummary = social.getSocialSummary();
           sendJson({
             ok: true,
             service: 'agy-douyin-console',
@@ -343,14 +349,19 @@ export function createDouyinBridgeServer({ dataDir = resolveDataDir(), portOverr
               cdpUrl: cfg.cdpUrl,
               autoHarvestComments: cfg.autoHarvestComments,
               roam: cfg.roam,
+              social: cfg.social,
             },
             quota,
             roam: roam.getStatus(browserStatus),
             dyonebot: dyonebot.getStatus({ includeQr: urlObj.searchParams.get('qr') === '1' }),
+            social: socialSummary,
+            persona: personaOverview,
             counts: {
               pendingDrafts,
               totalDrafts: allDrafts,
               harvested: harvestedCount,
+              lexicon: personaOverview.lexiconStats.total,
+              evolvedTraits: (personaOverview.persona.evolvedTraits || []).filter((t) => t.enabled !== false).length,
             },
           });
           return;
@@ -506,11 +517,22 @@ export function createDouyinBridgeServer({ dataDir = resolveDataDir(), portOverr
               deadlineAt: run.deadlineAt,
               maxVideos: run.maxVideos,
               maxComments: run.maxComments,
+              maxLikes: run.maxLikes,
+              maxFavorites: run.maxFavorites,
+              maxShares: run.maxShares,
               minIntervalSec: cfg.minIntervalSec,
               useMemes: run.useMemes,
+              allowLike: cfg.roam?.allowLike !== false,
+              allowFavorite: cfg.roam?.allowFavorite !== false,
+              allowShare: cfg.roam?.allowShare !== false,
+              allowProactiveChat: cfg.roam?.allowProactiveChat !== false,
+              autoCollectLexicon: cfg.roam?.autoCollectLexicon !== false,
+              tasteProfile: cfg.roam?.tasteProfile || '',
               keywords: cfg.roam?.keywords || [],
               skipKeywords: cfg.roam?.skipKeywords || [],
             },
+            personaPrompt: persona.compilePersonaPrompt(),
+            social: social.getSocialSummary(),
             roam: roam.getStatus(bSt),
           });
           return;
@@ -529,6 +551,57 @@ export function createDouyinBridgeServer({ dataDir = resolveDataDir(), portOverr
           return;
         }
 
+        if (req.method === 'POST' && pathname === '/api/roam/interaction') {
+          const body = await readJsonBody(req);
+          const action = String(body?.action || '').trim().toLowerCase();
+          const validActions = new Set(['skip', 'like', 'favorite', 'comment', 'share', 'view']);
+          if (!validActions.has(action)) {
+            sendJson({ ok: false, error: '无效的互动类型 action（支持 view/skip/like/favorite/comment/share）' }, 400);
+            return;
+          }
+          const videoTitle = String(body?.videoTitle || '').trim().slice(0, 140);
+          const videoUrl = String(body?.videoUrl || '').trim().slice(0, 300);
+          const author = String(body?.author || '').trim().slice(0, 60);
+          const note = String(body?.note || body?.reason || '').trim().slice(0, 200);
+          const commentText = String(body?.commentText || '').trim().slice(0, 200);
+
+          const progressDelta = {
+            incrementVideos: (action === 'view' || action === 'skip') ? 1 : 0,
+            incrementSkipped: action === 'skip' ? 1 : 0,
+            incrementLikes: action === 'like' ? 1 : 0,
+            incrementFavorites: action === 'favorite' ? 1 : 0,
+            incrementComments: action === 'comment' ? 1 : 0,
+            incrementShares: action === 'share' ? 1 : 0,
+          };
+          const roamStatus = roam.recordProgress(progressDelta);
+          let quota = null;
+          if (action === 'comment' && body?.countQuota !== false) {
+            quota = store.recordCommentPosted({
+              videoUrl,
+              videoTitle,
+              text: commentText || note || '[内置浏览器评论]',
+              source: 'builtin_browser',
+            });
+          }
+
+          const labelMap = {
+            skip: '划走无聊视频',
+            like: '点赞了喜欢的好玩视频',
+            favorite: '收藏了宝藏视频',
+            comment: '发表了抖音评论',
+            share: '分享了爆笑视频',
+            view: '观看了视频',
+          };
+          store.appendActivity({
+            level: action === 'skip' ? 'info' : 'ok',
+            category: 'roam',
+            message: `${labelMap[action]}：${videoTitle || videoUrl || '(未命名视频)'}${author ? ` (@${author})` : ''}`,
+            detail: commentText || note || videoUrl,
+          });
+          sendJson({ ok: true, action, roamStatus, ...(quota ? { quota } : {}) });
+          return;
+        }
+
         if (req.method === 'POST' && pathname === '/api/browser/read') {
           const body = await readJsonBody(req);
           const result = await browser.readCurrentVideo({
@@ -540,6 +613,9 @@ export function createDouyinBridgeServer({ dataDir = resolveDataDir(), portOverr
             roam.recordCaptchaPause(result.captchaReason);
           }
           const roamStatus = roam.recordProgress({ incrementVideos: result.ok ? 1 : 0 });
+          if (result.ok && Array.isArray(result.comments) && result.comments.length > 0 && store.getConfig()?.roam?.autoCollectLexicon !== false) {
+            persona.harvestLexiconFromComments(result.comments, { videoTitle: result.title || '' });
+          }
           sendJson({ ...result, roamStatus }, result.ok ? 200 : (result.captchaRequired ? 423 : 400));
           return;
         }
@@ -623,6 +699,17 @@ export function createDouyinBridgeServer({ dataDir = resolveDataDir(), portOverr
           return;
         }
 
+        if (req.method === 'POST' && pathname === '/api/dyonebot/risk-guard/clear') {
+          if (isAgentCall) {
+            sendJson({ ok: false, error: '解除 7523 群聊熔断请由主人在控制台手动触发' }, 403);
+            return;
+          }
+          const body = await readJsonBody(req);
+          const r = await dyonebot.clearGroupRiskGuard(body?.groupId ?? body?.group_id ?? '');
+          sendJson(r, r.ok ? 200 : 400);
+          return;
+        }
+
         // 3.7 统一保存首页所有设置（放风 + 限额一次保存，告别双按钮遗漏）
         if (req.method === 'POST' && pathname === '/api/settings') {
           if (isAgentCall) {
@@ -640,15 +727,230 @@ export function createDouyinBridgeServer({ dataDir = resolveDataDir(), portOverr
           if (body?.roam && typeof body.roam === 'object') {
             patch.roam = normalizeRoamConfig({ ...cur.roam, ...body.roam });
           }
+          if (body?.social && typeof body.social === 'object') {
+            patch.social = normalizeSocialConfig({ ...cur.social, ...body.social });
+          }
           const next = store.updateConfig(patch);
           store.appendActivity({
             level: 'ok',
             category: 'roam',
-            message: `已保存设置（自动放风=${next.roam.enabled ? '开' : '关'}, 时段=${next.roam.window}, 每${next.roam.intervalMin}分逛${next.roam.durationMin}分, 上限=${next.dailyCommentLimit}/天, 冷却=${next.minIntervalSec}s）`,
+            message: `已保存设置（自动放风=${next.roam.enabled ? '开' : '关'}, 主动社交=${next.social.proactiveEnabled ? '开' : '关'}, 点赞/收藏/分享=${next.roam.allowLike ? '赞' : ''}${next.roam.allowFavorite ? '藏' : ''}${next.roam.allowShare ? '享' : ''}）`,
           });
           const bSt = await browser.getBrowserStatus({ refreshDom: false });
-          sendJson({ ok: true, config: next, quota: store.getQuotaStatus(next), roam: roam.getStatus(bSt) });
+          sendJson({
+            ok: true,
+            config: next,
+            quota: store.getQuotaStatus(next),
+            roam: roam.getStatus(bSt),
+            social: social.getSocialSummary(),
+          });
           return;
+        }
+
+        // 3.8 主动社交与视频分享接口（好友/群聊读取、历史消息、主动搭话、分享视频）
+        if (req.method === 'GET' && pathname === '/api/social/status') {
+          sendJson({ ok: true, social: social.getSocialSummary() });
+          return;
+        }
+
+        if (req.method === 'POST' && pathname === '/api/social/config') {
+          if (isAgentCall) {
+            sendJson({ ok: false, error: '安全拦截：主动社交开关与目标白名单仅允许主人在控制台修改' }, 403);
+            return;
+          }
+          const body = await readJsonBody(req);
+          const incoming = (body && typeof body.social === 'object' && body.social) ? body.social : body;
+          const cur = store.getConfig();
+          const nextSocial = normalizeSocialConfig({ ...cur.social, ...incoming });
+          const next = store.updateConfig({ social: nextSocial });
+          store.appendActivity({
+            level: 'ok',
+            category: 'social',
+            message: `已保存主动社交配置（主动发言=${nextSocial.proactiveEnabled ? '开' : '关'}，自动分享=${nextSocial.allowShareVideos ? '开' : '关'}，每日上限=${nextSocial.dailyProactiveLimit}，单对象冷却=${nextSocial.cooldownMinutesPerTarget}分）`,
+          });
+          sendJson({ ok: true, config: next, social: social.getSocialSummary() });
+          return;
+        }
+
+        if (req.method === 'GET' && pathname === '/api/social/contacts') {
+          const contacts = await social.listContacts();
+          sendJson(contacts);
+          return;
+        }
+
+        if (req.method === 'GET' && pathname === '/api/social/history') {
+          const targetType = urlObj.searchParams.get('type') || 'group';
+          const targetId = urlObj.searchParams.get('id') || '';
+          const limit = Number(urlObj.searchParams.get('limit')) || 20;
+          const hist = await social.getChatHistory({ targetType, targetId, limit });
+          sendJson(hist, hist.ok ? 200 : 400);
+          return;
+        }
+
+        if (req.method === 'POST' && pathname === '/api/social/send') {
+          const body = await readJsonBody(req);
+          const result = await social.sendProactiveMessage({
+            targetType: body?.targetType || (body?.groupId ? 'group' : 'private'),
+            targetId: body?.targetId ?? body?.groupId ?? body?.userId ?? '',
+            targetName: body?.targetName || '',
+            message: body?.message ?? body?.text ?? '',
+            reason: body?.reason || '',
+            kind: 'chat',
+            isAgentCall,
+            bypassCooldown: !isAgentCall && Boolean(body?.bypassCooldown),
+          });
+          sendJson(result, result.ok ? 200 : (result.status || 400));
+          return;
+        }
+
+        if (req.method === 'POST' && pathname === '/api/social/share') {
+          const body = await readJsonBody(req);
+          const result = await social.shareVideo({
+            targetType: body?.targetType || '',
+            targetId: body?.targetId ?? body?.groupId ?? body?.userId ?? '',
+            targetName: body?.targetName || '',
+            autoPickTarget: Boolean(body?.autoPickTarget),
+            videoUrl: body?.videoUrl || '',
+            videoTitle: body?.videoTitle || '',
+            author: body?.author || '',
+            commentary: body?.commentary ?? body?.message ?? '',
+            isAgentCall,
+          });
+          if (result.ok) {
+            roam.recordProgress({ incrementShares: 1 });
+          }
+          sendJson(result, result.ok ? 200 : (result.status || 400));
+          return;
+        }
+
+        // 3.9 人设自定义、词库收集与自我迭代接口
+        if (req.method === 'GET' && pathname === '/api/persona') {
+          sendJson({ ok: true, ...persona.getOverview() });
+          return;
+        }
+
+        if (req.method === 'POST' && pathname === '/api/persona') {
+          if (isAgentCall) {
+            sendJson({ ok: false, error: '安全拦截：基础人设配置请由主人在控制台修改，Agent 自我迭代请调用 dy_evolve_persona' }, 403);
+            return;
+          }
+          const body = await readJsonBody(req);
+          const incoming = (body && typeof body.persona === 'object' && body.persona) ? body.persona : body;
+          const next = persona.updatePersona(incoming);
+          sendJson({ ok: true, persona: next, ...persona.getOverview() });
+          return;
+        }
+
+        if (req.method === 'POST' && pathname === '/api/persona/preset') {
+          if (isAgentCall) {
+            sendJson({ ok: false, error: '切换人设预设仅控制台管理员可用' }, 403);
+            return;
+          }
+          const body = await readJsonBody(req);
+          const r = persona.applyPreset(body?.presetId);
+          sendJson(r.ok ? { ok: true, ...persona.getOverview() } : r, r.ok ? 200 : 400);
+          return;
+        }
+
+        if (req.method === 'POST' && pathname === '/api/persona/evolve') {
+          const body = await readJsonBody(req);
+          const r = persona.evolvePersona({
+            summary: body?.summary || '',
+            newTraits: body?.newTraits || [],
+            adoptTerms: body?.adoptTerms || [],
+            dropTerms: body?.dropTerms || [],
+            trigger: isAgentCall ? 'agent_auto' : 'manual_console',
+            force: !isAgentCall && Boolean(body?.force !== false),
+          });
+          sendJson({ ...r, overview: persona.getOverview() }, r.ok ? 200 : 403);
+          return;
+        }
+
+        const traitMatch = /^\/api\/persona\/traits\/([a-zA-Z0-9_-]+)$/.exec(pathname);
+        if (traitMatch) {
+          if (isAgentCall) {
+            sendJson({ ok: false, error: '管理已演进人设特征仅控制台管理员可用' }, 403);
+            return;
+          }
+          const traitId = traitMatch[1];
+          if (req.method === 'PATCH') {
+            const body = await readJsonBody(req);
+            const updated = persona.toggleTrait(traitId, body?.enabled);
+            if (!updated) {
+              sendJson({ ok: false, error: '特征不存在' }, 404);
+              return;
+            }
+            sendJson({ ok: true, ...persona.getOverview() });
+            return;
+          }
+          if (req.method === 'DELETE') {
+            const ok = persona.deleteTrait(traitId);
+            sendJson({ ok, ...(ok ? persona.getOverview() : {}) }, ok ? 200 : 404);
+            return;
+          }
+        }
+
+        if (req.method === 'GET' && pathname === '/api/lexicon') {
+          const query = urlObj.searchParams.get('q') || '';
+          const category = urlObj.searchParams.get('category') || 'all';
+          const adoptedOnly = urlObj.searchParams.get('adopted') === '1';
+          const limit = Number(urlObj.searchParams.get('limit')) || 100;
+          sendJson({
+            ok: true,
+            items: persona.listLexicon({ query, category, adoptedOnly, limit }),
+            stats: persona.getOverview().lexiconStats,
+          });
+          return;
+        }
+
+        if (req.method === 'POST' && pathname === '/api/lexicon') {
+          const body = await readJsonBody(req);
+          const entries = Array.isArray(body?.entries)
+            ? body.entries
+            : (Array.isArray(body?.items) ? body.items : (body?.term || body?.text ? [body] : []));
+          const r = persona.collectLexiconEntries(entries, {
+            source: body?.source || (isAgentCall ? 'douyin_crawl' : 'manual'),
+            sourceTitle: body?.sourceTitle || '',
+          });
+          if (r.added > 0) {
+            roam.recordProgress({ incrementLexicon: r.added });
+          }
+          sendJson({ ok: true, ...r }, 201);
+          return;
+        }
+
+        if (req.method === 'DELETE' && pathname === '/api/lexicon') {
+          if (isAgentCall) {
+            sendJson({ ok: false, error: '清空词库仅控制台管理员可用' }, 403);
+            return;
+          }
+          persona.clearLexicon();
+          sendJson({ ok: true });
+          return;
+        }
+
+        const lexiconItemMatch = /^\/api\/lexicon\/([a-zA-Z0-9_-]+)$/.exec(pathname);
+        if (lexiconItemMatch) {
+          if (isAgentCall) {
+            sendJson({ ok: false, error: '编辑或删除词条仅控制台管理员可用' }, 403);
+            return;
+          }
+          const lexId = lexiconItemMatch[1];
+          if (req.method === 'PATCH') {
+            const body = await readJsonBody(req);
+            const updated = persona.updateLexiconEntry(lexId, body);
+            if (!updated) {
+              sendJson({ ok: false, error: '词条不存在' }, 404);
+              return;
+            }
+            sendJson({ ok: true, item: updated });
+            return;
+          }
+          if (req.method === 'DELETE') {
+            const ok = persona.deleteLexiconEntry(lexId);
+            sendJson({ ok }, ok ? 200 : 404);
+            return;
+          }
         }
 
         // 4. 草稿审批队列接口
@@ -918,7 +1220,11 @@ export function createDouyinBridgeServer({ dataDir = resolveDataDir(), portOverr
           const body = await readJsonBody(req);
           const items = Array.isArray(body?.items) ? body.items : (body?.text ? [body] : []);
           const resAdd = store.addHarvestedComments(items);
-          sendJson({ ok: true, ...resAdd }, 201);
+          let lexiconSync = null;
+          if (items.length > 0 && store.getConfig()?.roam?.autoCollectLexicon !== false) {
+            lexiconSync = persona.harvestLexiconFromComments(items, { videoTitle: body?.videoTitle || '' });
+          }
+          sendJson({ ok: true, ...resAdd, ...(lexiconSync ? { lexiconSync } : {}) }, 201);
           return;
         }
 

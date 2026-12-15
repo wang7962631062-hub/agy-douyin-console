@@ -57,12 +57,12 @@
       min-height: 100vh;
     }
 
-    button, input, select { font: inherit; color: inherit; }
+    button, input, select, textarea { font: inherit; color: inherit; }
 
     .app-shell {
-      max-width: 980px;
+      max-width: 1040px;
       margin: 0 auto;
-      padding: 18px 16px 40px;
+      padding: 18px 16px 48px;
     }
 
     /* Topbar */
@@ -80,12 +80,7 @@
       margin-bottom: 14px;
     }
     .brand { display: flex; align-items: center; gap: 12px; }
-    .brand-logo {
-      width: 38px;
-      height: 38px;
-      border-radius: 10px;
-      flex-shrink: 0;
-    }
+    .brand-logo { width: 38px; height: 38px; border-radius: 10px; flex-shrink: 0; }
     .brand-title {
       font-size: 17px;
       font-weight: 800;
@@ -94,17 +89,8 @@
       gap: 8px;
       flex-wrap: wrap;
     }
-    .brand-sub {
-      font-size: 12px;
-      color: var(--text-secondary);
-      margin-top: 2px;
-    }
-    .topbar-right {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
+    .brand-sub { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+    .topbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
     /* Pills */
     .pill {
@@ -119,12 +105,7 @@
       border: 1px solid var(--border);
       color: var(--text-secondary);
     }
-    .pill .dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--muted);
-    }
+    .pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
     .pill.ok { color: var(--ok); border-color: rgba(34, 197, 94, 0.35); background: rgba(34, 197, 94, 0.12); }
     .pill.ok .dot { background: var(--ok); }
     .pill.warn { color: var(--warn); border-color: rgba(245, 158, 11, 0.38); background: rgba(245, 158, 11, 0.13); }
@@ -160,7 +141,8 @@
     .btn.ok:hover:not(:disabled) { background: rgba(34, 197, 94, 0.25); }
     .btn.danger { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.4); color: var(--err); }
     .btn.danger:hover:not(:disabled) { background: rgba(239, 68, 68, 0.24); }
-    .btn.sm { padding: 5px 11px; font-size: 12px; }
+    .btn.dirty { box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.65); }
+    .btn.sm { padding: 5px 10px; font-size: 12px; }
 
     /* Alert Banner */
     .alert-banner {
@@ -180,14 +162,9 @@
     .alert-desc { font-size: 12.5px; color: var(--text); margin-top: 2px; }
 
     /* Tabs */
-    .nav-tabs {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-bottom: 14px;
-    }
+    .nav-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
     .nav-tab {
-      padding: 9px 18px;
+      padding: 9px 16px;
       border-radius: var(--radius-sm);
       border: 1px solid var(--border);
       background: var(--bg-card);
@@ -208,30 +185,21 @@
     .page { display: none; }
     .page.active { display: block; }
 
-    /* Cards & Layout */
-    .grid-3 {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 12px;
-      margin-bottom: 14px;
-    }
-    .grid-2 {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 12px;
-    }
-    @media (max-width: 720px) {
-      .grid-3, .grid-2 { grid-template-columns: 1fr; }
-    }
+    /* Grids & Cards */
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 860px) { .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 700px) { .grid-4, .grid-3, .grid-2 { grid-template-columns: 1fr; } }
 
     .stat-card {
       background: var(--bg-card);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 14px 16px;
+      padding: 13px 15px;
     }
     .stat-label { font-size: 12px; color: var(--text-secondary); }
-    .stat-value { font-size: 21px; font-weight: 800; margin-top: 4px; }
+    .stat-value { font-size: 19px; font-weight: 800; margin-top: 4px; }
     .stat-hint { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
 
     .card {
@@ -253,7 +221,7 @@
     .card-title { font-size: 15.5px; font-weight: 800; margin: 0; }
     .card-sub { font-size: 12.5px; color: var(--text-secondary); margin-top: 3px; }
 
-    /* Form rows */
+    /* Forms */
     .form-row {
       display: flex;
       align-items: center;
@@ -265,9 +233,10 @@
       border: 1px solid var(--border);
       margin-bottom: 10px;
     }
+    .form-row.col { flex-direction: column; align-items: stretch; gap: 6px; }
     .form-label { font-weight: 700; font-size: 13.5px; }
     .form-desc { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
-    .input, .select {
+    .input, .select, .textarea {
       background: var(--bg-input);
       border: 1px solid var(--border-strong);
       border-radius: 8px;
@@ -275,19 +244,14 @@
       color: var(--text);
       outline: none;
     }
-    .input:focus, .select:focus { border-color: var(--accent); }
-    .input.sm { width: 88px; text-align: center; }
+    .input:focus, .select:focus, .textarea:focus { border-color: var(--accent); }
+    .input.sm { width: 82px; text-align: center; }
     .input.md { width: 136px; text-align: center; }
-    .input.full { width: 100%; margin-top: 6px; }
+    .input.full, .textarea.full { width: 100%; }
+    .textarea { resize: vertical; min-height: 62px; }
 
     /* Switch */
-    .switch {
-      position: relative;
-      display: inline-block;
-      width: 46px;
-      height: 25px;
-      flex-shrink: 0;
-    }
+    .switch { position: relative; display: inline-block; width: 46px; height: 25px; flex-shrink: 0; }
     .switch input { opacity: 0; width: 0; height: 0; }
     .slider {
       position: absolute;
@@ -311,14 +275,9 @@
     .switch input:checked + .slider { background: var(--ok); }
     .switch input:checked + .slider::before { transform: translateX(21px); }
 
-    .btn-row {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-top: 12px;
-    }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 
-    /* QR Panel */
+    /* QR & Dyonebot */
     .qr-area {
       display: flex;
       gap: 18px;
@@ -344,18 +303,8 @@
       text-align: center;
       border: 1px solid var(--border);
     }
-    .qr-box img {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      display: block;
-    }
-    .steps-list {
-      margin: 0;
-      padding-left: 18px;
-      font-size: 13px;
-      color: var(--text-secondary);
-    }
+    .qr-box img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .steps-list { margin: 0; padding-left: 18px; font-size: 13px; color: var(--text-secondary); }
     .steps-list li { margin-bottom: 4px; }
     .steps-list b { color: var(--text); }
 
@@ -395,13 +344,7 @@
       background: var(--bg-elev);
       border: 1px solid var(--border);
     }
-    .cookie-fallback summary {
-      cursor: pointer;
-      font-weight: 700;
-      font-size: 13px;
-      color: var(--text);
-      user-select: none;
-    }
+    .cookie-fallback summary { cursor: pointer; font-weight: 700; font-size: 13px; color: var(--text); user-select: none; }
     .cookie-textarea {
       width: 100%;
       min-height: 68px;
@@ -417,12 +360,7 @@
       outline: none;
     }
     .cookie-textarea:focus { border-color: var(--accent); }
-    .health-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 8px;
-    }
+    .health-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
     .sender-list {
       display: none;
       margin-top: 10px;
@@ -454,13 +392,26 @@
       word-break: break-all;
       user-select: all;
     }
+    .prompt-preview {
+      margin-top: 8px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 12px;
+      color: var(--text-secondary);
+      white-space: pre-wrap;
+      max-height: 220px;
+      overflow-y: auto;
+    }
 
     .progress-bar {
       height: 7px;
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.08);
       overflow: hidden;
-      margin-top: 8px;
+      margin-top: 10px;
     }
     html[data-theme="light"] .progress-bar { background: #e2e8f0; }
     .progress-fill {
@@ -469,7 +420,7 @@
       transition: width 0.25s ease;
     }
 
-    /* Lists */
+    /* Lists & Contacts */
     .item-card {
       padding: 12px 14px;
       border-radius: var(--radius-sm);
@@ -485,6 +436,33 @@
       flex-wrap: wrap;
       font-size: 12px;
       color: var(--text-secondary);
+    }
+    .contact-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      margin-bottom: 8px;
+    }
+    .contact-left { display: flex; align-items: center; gap: 10px; min-width: 180px; flex: 1; }
+    .contact-left input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+    .history-drawer {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      max-height: 160px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      overflow-wrap: anywhere;
+      word-break: break-word;
     }
     .log-row {
       display: flex;
@@ -503,7 +481,7 @@
       margin-top: 2px;
     }
     .empty-box {
-      padding: 26px 16px;
+      padding: 22px 16px;
       text-align: center;
       color: var(--muted);
       border: 1px dashed var(--border-strong);
@@ -529,7 +507,7 @@
       transform: translateY(10px);
       pointer-events: none;
       transition: all 0.2s ease;
-      max-width: 380px;
+      max-width: 400px;
     }
     .toast.show { opacity: 1; transform: translateY(0); }
   </style>
@@ -543,9 +521,10 @@
       <div>
         <div class="brand-title">
           AGY抖音猫猫控制台
-          <span class="pill ok"><span class="dot"></span>仅限内置浏览器（已禁外置）</span>
+          <span class="pill ok"><span class="dot"></span>仅限内置浏览器</span>
+          <span id="pill-persona" class="pill cyan"><span class="dot"></span>人设 v1</span>
         </div>
-        <div class="brand-sub">扫码一次全自动陪聊 · 定时刷视频图文互动 · 遇验证码自动停下叫你</div>
+        <div class="brand-sub">主动找好友/群聊搭话 · 挑食刷视频点赞收藏评论分享 · 爬取词库与自我迭代人设</div>
       </div>
     </div>
     <div class="topbar-right">
@@ -567,17 +546,18 @@
     <button id="btn-resume-captcha" class="btn primary sm">我划完了，恢复放风</button>
   </div>
 
-  <!-- 3 Simple Tabs -->
+  <!-- 5 Clear Tabs -->
   <nav class="nav-tabs">
     <button class="nav-tab active" data-page="home">🏠 首页总控</button>
+    <button class="nav-tab" data-page="social">💬 主动社交与分享</button>
+    <button class="nav-tab" data-page="persona">🎭 人设与词库</button>
     <button class="nav-tab" data-page="harvested">🔥 热评语料库</button>
     <button class="nav-tab" data-page="activity">📜 实时动态</button>
   </nav>
 
   <!-- Tab 1: Unified Home -->
   <section id="page-home" class="page active">
-    <!-- 3 Key Numbers -->
-    <div class="grid-3">
+    <div class="grid-4">
       <div class="stat-card">
         <div class="stat-label">抖音聊天桥（私聊 / 群聊）</div>
         <div id="stat-chat" class="stat-value">未登录</div>
@@ -589,9 +569,14 @@
         <div id="stat-roam-hint" class="stat-hint">仅用内置浏览器</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label">今日评论额度</div>
-        <div id="stat-quota" class="stat-value">0 / 100</div>
-        <div id="stat-quota-hint" class="stat-hint">冷却就绪 · 间隔 30s</div>
+        <div class="stat-label">今日主动社交 / 分享</div>
+        <div id="stat-social" class="stat-value">0 / 12</div>
+        <div id="stat-social-hint" class="stat-hint">主动搭话暂未开启</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">人设版本与词库</div>
+        <div id="stat-persona" class="stat-value">v1 · 0词</div>
+        <div id="stat-persona-hint" class="stat-hint">可自定义并自我迭代</div>
       </div>
     </div>
 
@@ -600,20 +585,18 @@
       <div class="card-header">
         <div>
           <h3 class="card-title">📱 第一步：抖音私聊 / 群聊全自动接入（dyonebot）</h3>
-          <div class="card-sub">扫一次码，以后只要电脑开着就自动收发私聊和群聊（接入 AGY哈基米控制台的人设与记忆）</div>
+          <div class="card-sub">扫一次码或粘贴凭据，即可读取好友/群聊列表、主动说话、分享好玩视频并自动收发消息</div>
         </div>
         <span id="badge-dyonebot" class="pill">检查中</span>
       </div>
 
       <div class="qr-area">
-        <div id="qr-box" class="qr-box">
-          点击右侧按钮<br>在这里出二维码
-        </div>
+        <div id="qr-box" class="qr-box">点击右侧按钮<br>在这里出二维码</div>
         <div style="flex:1;min-width:240px;">
           <ol class="steps-list">
-            <li>点 <b>「生成登录二维码」</b>，用你的抖音小号 App 扫左边的码并在手机点确认。</li>
-            <li>扫完后会自动保存凭据并拉起全自动聊天桥（以后开机自动连，不用再扫）。</li>
-            <li>在「AGY哈基米控制台」勾好白名单好友/群，就能全自动收发聊天。</li>
+            <li>点 <b>「生成登录二维码」</b>，用你的抖音号 App 扫左边的码并在手机点确认。</li>
+            <li>扫完后会自动保存凭据并拉起全自动聊天桥，供「主动社交与分享」直接读取好友与群聊。</li>
+            <li>遇到 2046 风控或能收不能回，展开下方手动导入 Cookie 与发信安全密钥即可。</li>
           </ol>
           <div id="dyonebot-detail" style="margin-top:8px;font-size:12px;color:var(--muted);"></div>
           <div id="dyonebot-health" class="health-bar"></div>
@@ -629,18 +612,17 @@
           <details id="cookie-fallback" class="cookie-fallback">
             <summary>🔑 手动导入 Cookie 与发信密钥（解决 2046 风控 / 能收不能回私信）</summary>
             <div style="font-size:12px;color:var(--text-secondary);margin-top:8px;">
-              <b>① Cookie（收消息）</b>：在已登录 <code>douyin.com</code> 的浏览器按 <b>F12 → 网络 → 请求标头 → 右键 cookie 复制值</b>。<span style="color:var(--muted);">（若已保存过 Cookie，这里可留空，只填下面第 ② 项补齐发信密钥）</span>
+              <b>① Cookie（收消息）</b>：在已登录 <code>douyin.com</code> 的浏览器按 <b>F12 → 网络 → 请求标头 → 复制 cookie 值</b>。
             </div>
             <textarea id="dy-cookie-input" class="cookie-textarea" placeholder="粘贴完整的 Cookie 字符串（已有 Cookie 时可留空）"></textarea>
-
             <div style="font-size:12px;color:var(--text-secondary);margin-top:10px;">
-              <b>② 发信安全密钥（发私信 / 拉群必需）</b>：同一个 <code>douyin.com</code> 页面按 F12 切到 <b>控制台 (Console，<code>&gt;_</code> 图标)</b>，粘贴下方命令按回车，结果会自动进剪贴板，粘到下面保存即可：
+              <b>② 发信安全密钥（发私信 / 群聊必需）</b>：同一个 <code>douyin.com</code> 页面按 F12 切到 <b>控制台 (Console)</b> 粘贴回车后把结果贴下面：
             </div>
             <div id="dy-sec-cmd" class="code-cmd">copy(JSON.stringify(Object.fromEntries(Object.keys(localStorage).filter(k=&gt;/web_protect|s_sdk_crypt_sdk/i.test(k)).map(k=&gt;[k,localStorage.getItem(k)]))))</div>
             <div class="btn-row" style="margin-top:6px;">
               <button id="btn-copy-sec-cmd" class="btn sm" type="button">📋 一键复制提取命令</button>
             </div>
-            <textarea id="dy-sec-input" class="cookie-textarea" placeholder='粘贴控制台回车后自动复制出来的 JSON（包含 web_protect 与 s_sdk_crypt_sdk）'></textarea>
+            <textarea id="dy-sec-input" class="cookie-textarea" placeholder="粘贴控制台回车后自动复制出来的 JSON（包含 web_protect 与 s_sdk_crypt_sdk）"></textarea>
             <div class="btn-row" style="margin-top:8px;">
               <button id="btn-cookie-save" class="btn ok sm">💾 保存凭据并重启聊天桥</button>
             </div>
@@ -649,12 +631,12 @@
       </div>
     </div>
 
-    <!-- Card 2: Auto Roaming (The 3 Simple Controls) -->
+    <!-- Card 2: Smart Roaming & Picky Interaction Controls -->
     <div class="card">
       <div class="card-header">
         <div>
-          <h3 class="card-title">🐾 第二步：自动刷抖音放风（只控 3 件事：去不去 / 啥时候去 / 去多久）</h3>
-          <div id="roam-desc" class="card-sub">全程在 Antigravity 内置浏览器里刷视频、看热评、挑顺眼的发文字或无字梗图</div>
+          <h3 class="card-title">🐾 第二步：自动刷抖音放风（挑食划走 · 好玩视频点赞/收藏/评论/分享）</h3>
+          <div class="card-sub">不好笑的直接秒划走，遇到萌宠或搞笑抽象视频点赞收藏评论并顺手分享给好友、收集新词库</div>
         </div>
         <span id="badge-roam" class="pill">待机</span>
       </div>
@@ -698,7 +680,7 @@
         <div class="form-row" style="margin-bottom:0;">
           <div>
             <div class="form-label">③ 单趟最多看 / 评几条</div>
-            <div class="form-desc">挑有梗的再回，不刷屏</div>
+            <div class="form-desc">只挑真好玩的互动，不刷屏</div>
           </div>
           <div style="display:flex;gap:6px;align-items:center;">
             <input id="roam-max-videos" class="input" type="number" min="1" max="60" value="12" style="width:62px;text-align:center;" title="最多看几条">
@@ -708,11 +690,44 @@
         </div>
       </div>
 
-      <div class="grid-2" style="margin-bottom:10px;">
+      <div class="grid-3" style="margin-bottom:10px;">
         <div class="form-row" style="margin-bottom:0;">
           <div>
-            <div class="form-label">发无字梗图表情包</div>
-            <div class="form-desc">画面感强时优先甩图评</div>
+            <div class="form-label">👍 好玩视频点赞</div>
+            <div class="form-desc">单趟上限 <input id="roam-max-likes" class="input" type="number" min="0" max="50" value="8" style="width:52px;padding:2px 4px;text-align:center;"></div>
+          </div>
+          <label class="switch">
+            <input id="roam-allow-like" type="checkbox" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="form-row" style="margin-bottom:0;">
+          <div>
+            <div class="form-label">⭐ 宝藏视频收藏</div>
+            <div class="form-desc">单趟上限 <input id="roam-max-favorites" class="input" type="number" min="0" max="30" value="4" style="width:52px;padding:2px 4px;text-align:center;"></div>
+          </div>
+          <label class="switch">
+            <input id="roam-allow-favorite" type="checkbox" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="form-row" style="margin-bottom:0;">
+          <div>
+            <div class="form-label">📤 爆笑主动分享</div>
+            <div class="form-desc">单趟上限 <input id="roam-max-shares" class="input" type="number" min="0" max="10" value="2" style="width:52px;padding:2px 4px;text-align:center;"></div>
+          </div>
+          <label class="switch">
+            <input id="roam-allow-share" type="checkbox" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="grid-3" style="margin-bottom:10px;">
+        <div class="form-row" style="margin-bottom:0;">
+          <div>
+            <div class="form-label">🖼️ 无字梗图评</div>
+            <div class="form-desc">画面感强时甩梗图</div>
           </div>
           <label class="switch">
             <input id="roam-use-memes" type="checkbox" checked>
@@ -721,11 +736,21 @@
         </div>
         <div class="form-row" style="margin-bottom:0;">
           <div>
-            <div class="form-label">免审批直接发评</div>
-            <div class="form-desc">关闭则仅看视频不公开发评</div>
+            <div class="form-label">💬 允许公开发评</div>
+            <div class="form-desc">关则只看不发公开评</div>
           </div>
           <label class="switch">
             <input id="cfg-allow-comment" type="checkbox" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="form-row" style="margin-bottom:0;">
+          <div>
+            <div class="form-label">📚 自动爬词库</div>
+            <div class="form-desc">刷热评自动收集新梗</div>
+          </div>
+          <label class="switch">
+            <input id="roam-auto-lexicon" type="checkbox" checked>
             <span class="slider"></span>
           </label>
         </div>
@@ -734,32 +759,40 @@
       <div class="grid-2" style="margin-bottom:10px;">
         <div class="form-row" style="margin-bottom:0;">
           <div>
-            <div class="form-label">每日评论总上限（条）</div>
-            <div class="form-desc">每天零点自动清零</div>
+            <div class="form-label">每日评论总上限 / 冷却(秒)</div>
+            <div id="stat-quota-inline" class="form-desc">今日 0 / 100 · 冷却就绪</div>
           </div>
-          <input id="cfg-daily-limit" class="input sm" type="number" min="0" max="200" value="100">
+          <div style="display:flex;gap:6px;align-items:center;">
+            <input id="cfg-daily-limit" class="input" type="number" min="0" max="200" value="100" style="width:68px;text-align:center;" title="每日评论上限">
+            <span style="color:var(--muted);">/</span>
+            <input id="cfg-min-interval" class="input" type="number" min="5" max="86400" value="30" style="width:68px;text-align:center;" title="冷却秒数">
+          </div>
         </div>
         <div class="form-row" style="margin-bottom:0;">
           <div>
-            <div class="form-label">发评冷却间隔（秒）</div>
-            <div class="form-desc">两条评论最少隔几秒</div>
+            <div class="form-label">放风顺手找好友/群聊搭话</div>
+            <div class="form-desc">需同时开启「主动社交」页总开关</div>
           </div>
-          <input id="cfg-min-interval" class="input sm" type="number" min="5" max="86400" value="30">
+          <label class="switch">
+            <input id="roam-allow-proactive-chat" type="checkbox" checked>
+            <span class="slider"></span>
+          </label>
         </div>
       </div>
 
+      <div class="form-row col">
+        <div class="form-label">🎯 挑食标准（什么视频看/赞/藏/评，什么视频秒划掉）</div>
+        <input id="roam-taste" class="input full" type="text" placeholder="例如：只看真好笑、萌宠、搞笑抽象视频；不好笑、鸡汤、带货直接划掉">
+      </div>
+
       <div class="grid-2">
-        <div class="form-row" style="margin-bottom:0;">
-          <div style="flex:1;">
-            <div class="form-label">想看的关键词（可留空，默认刷推荐流）</div>
-            <input id="roam-keywords" class="input full" type="text" placeholder="比如：猫猫, 搞笑, AI">
-          </div>
+        <div class="form-row col" style="margin-bottom:0;">
+          <div class="form-label">想看的关键词（偏爱萌宠/搞笑抽象）</div>
+          <input id="roam-keywords" class="input full" type="text" placeholder="例如：萌宠, 搞笑, 抽象, 猫猫">
         </div>
-        <div class="form-row" style="margin-bottom:0;">
-          <div style="flex:1;">
-            <div class="form-label">自动划走的关键词</div>
-            <input id="roam-skip" class="input full" type="text" value="直播, 带货, 小黄车, 广告">
-          </div>
+        <div class="form-row col" style="margin-bottom:0;">
+          <div class="form-label">自动划走的关键词（不好玩/广告直接跳过）</div>
+          <input id="roam-skip" class="input full" type="text" value="直播, 带货, 小黄车, 广告, 鸡汤">
         </div>
       </div>
 
@@ -773,39 +806,344 @@
     </div>
   </section>
 
-  <!-- Tab 2: Harvested Top Comments -->
+  <!-- Tab 2: Proactive Social & Video Sharing -->
+  <section id="page-social" class="page">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">💬 主动找好友 & 群聊说话 · 好玩视频主动分享</h3>
+          <div class="card-sub">读取抖音好友和群聊列表，在安全冷却与勿扰时段保护下主动搭话、把爆笑/萌宠视频安利给熟人</div>
+        </div>
+        <button id="btn-reload-contacts" class="btn sm">↻ 重新拉取好友与群聊</button>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:10px;">
+        <div class="form-row" style="margin-bottom:0;">
+          <div>
+            <div class="form-label">允许主动找好友 / 群聊说话</div>
+            <div class="form-desc">开启后猫猫会看最近聊天上下文自然搭茬</div>
+          </div>
+          <label class="switch">
+            <input id="soc-proactive-enabled" type="checkbox">
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="form-row" style="margin-bottom:0;">
+          <div>
+            <div class="form-label">遇到好玩视频主动分享给熟人</div>
+            <div class="form-desc">刷到爆笑/萌宠视频自动附吐槽语转发</div>
+          </div>
+          <label class="switch">
+            <input id="soc-allow-share" type="checkbox" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:10px;">
+        <div class="form-row" style="margin-bottom:0;">
+          <div>
+            <div class="form-label">允许主动私聊好友</div>
+            <div class="form-desc">单聊好友主动搭话 / 分享视频</div>
+          </div>
+          <label class="switch">
+            <input id="soc-allow-private" type="checkbox" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="form-row" style="margin-bottom:0;">
+          <div>
+            <div class="form-label">允许主动在群聊里说话</div>
+            <div class="form-desc">读取群聊记录后自然冒泡 / 甩好玩视频</div>
+          </div>
+          <label class="switch">
+            <input id="soc-allow-group" type="checkbox" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <div class="form-row" style="margin-bottom:0;">
+          <div>
+            <div class="form-label">每日主动上限</div>
+            <div class="form-desc">搭话+分享总条数</div>
+          </div>
+          <input id="soc-daily-limit" class="input sm" type="number" min="0" max="200" value="12">
+        </div>
+        <div class="form-row" style="margin-bottom:0;">
+          <div>
+            <div class="form-label">单对象冷却(分)</div>
+            <div class="form-desc">防短时间刷屏</div>
+          </div>
+          <input id="soc-cooldown-min" class="input sm" type="number" min="1" max="1440" value="60">
+        </div>
+        <div class="form-row" style="margin-bottom:0;">
+          <div>
+            <div class="form-label">深夜勿扰时段</div>
+            <div class="form-desc">如 23:30-08:30</div>
+          </div>
+          <input id="soc-quiet-hours" class="input md" type="text" value="23:30-08:30">
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button id="btn-save-social" class="btn primary">💾 保存主动社交策略与勾选名单</button>
+        <span id="soc-contacts-status" class="pill">点击右侧刷新读取联系人</span>
+      </div>
+      <div id="soc-contacts-warning" class="dy-error-box"></div>
+    </div>
+
+    <div class="grid-2">
+      <!-- Friends -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">👤 抖音好友列表</h3>
+            <div class="card-sub">勾选后优先/仅找勾选好友主动聊（全不勾则默认所有在线好友皆可）</div>
+          </div>
+          <span id="badge-friends-count" class="pill cyan">0 人</span>
+        </div>
+        <div id="friends-list"><div class="empty-box">正在加载好友列表...</div></div>
+      </div>
+
+      <!-- Groups -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">👥 抖音群聊列表</h3>
+            <div class="card-sub">可查看群聊最近记录、勾选主动冒泡的群、直接发一句或分享视频</div>
+          </div>
+          <span id="badge-groups-count" class="pill cyan">0 个</span>
+        </div>
+        <div id="groups-list"><div class="empty-box">正在加载群聊列表...</div></div>
+      </div>
+    </div>
+
+    <!-- Quick Manual Send / Share Test -->
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">🚀 快速主动发言 / 分享视频测试</h3>
+          <div class="card-sub">选中一个好友或群聊，立刻测试主动搭话或分享抖音视频链接</div>
+        </div>
+      </div>
+      <div class="grid-3">
+        <select id="quick-target-type" class="select">
+          <option value="private">私聊好友</option>
+          <option value="group">群聊</option>
+        </select>
+        <input id="quick-target-id" class="input full" type="text" placeholder="好友 userId 或群 groupId（点上方列表快捷填入）">
+        <input id="quick-video-url" class="input full" type="text" placeholder="可选：抖音视频链接（填了即按分享发送）">
+      </div>
+      <div style="display:flex;gap:8px;margin-top:8px;">
+        <input id="quick-message" class="input full" type="text" placeholder="输入想说的话或安利吐槽语...">
+        <button id="btn-quick-send" class="btn ok" style="white-space:nowrap;">📨 立刻发送</button>
+      </div>
+    </div>
+
+    <!-- Social History -->
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">🕒 最近主动搭话与视频分享记录</h3>
+          <div class="card-sub">猫猫主动找谁聊过天、分享了哪条好玩视频，一目了然</div>
+        </div>
+      </div>
+      <div id="social-history-list"><div class="empty-box">暂无主动社交或分享记录。</div></div>
+    </div>
+  </section>
+
+  <!-- Tab 3: Custom Persona, Self-Evolution & Lexicon -->
+  <section id="page-persona" class="page">
+    <!-- Custom Persona Editor -->
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">🎭 自定义人设（可随时手动设定）</h3>
+          <div class="card-sub">决定猫猫刷抖音怎么挑食、评论怎么接梗、主动找好友和群聊怎么开口</div>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <select id="persona-preset-select" class="select">
+            <option value="sunny_cat">阳光抽象猫猫（默认）</option>
+            <option value="deadpan_critic">冷感神评吐槽手</option>
+            <option value="pet_lover">萌宠狂热吸猫党</option>
+            <option value="chaotic_buddy">沙雕冲浪搭子</option>
+          </select>
+          <button id="btn-apply-preset" class="btn sm">套用预设</button>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-row col">
+          <div class="form-label">人设昵称 / 角色名</div>
+          <input id="ps-name" class="input full" type="text" placeholder="比如：哈基米猫猫">
+        </div>
+        <div class="form-row col">
+          <div class="form-label">身份定位</div>
+          <input id="ps-identity" class="input full" type="text" placeholder="比如：爱刷萌宠和抽象搞笑视频的电子大猫猫">
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-row col">
+          <div class="form-label">性格底色</div>
+          <textarea id="ps-personality" class="textarea full" rows="2"></textarea>
+        </div>
+        <div class="form-row col">
+          <div class="form-label">说话与评论风格</div>
+          <textarea id="ps-speaking" class="textarea full" rows="2"></textarea>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-row col">
+          <div class="form-label">常用口癖 / 梗词（逗号分隔，自我迭代也会自动往里吸收）</div>
+          <input id="ps-catchphrases" class="input full" type="text" placeholder="笑发财了, 离谱但合理, 已老实">
+        </div>
+        <div class="form-row col">
+          <div class="form-label">主动找好友 / 群聊的社交风格</div>
+          <input id="ps-social-style" class="input full" type="text">
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-row col">
+          <div class="form-label">偏爱题材（刷到会点赞/收藏/评论/分享）</div>
+          <input id="ps-interests" class="input full" type="text" placeholder="萌宠, 猫猫, 搞笑, 抽象, 整活">
+        </div>
+        <div class="form-row col">
+          <div class="form-label">讨厌题材（刷到直接划走不看）</div>
+          <input id="ps-dislikes" class="input full" type="text" placeholder="鸡汤说教, 硬广带货, 尴尬摆拍">
+        </div>
+      </div>
+
+      <div class="form-row col">
+        <div class="form-label">主人自定义补充规则（任意写你希望它遵守的习惯或雷区）</div>
+        <textarea id="ps-rules" class="textarea full" rows="2"></textarea>
+      </div>
+
+      <div class="form-row">
+        <div>
+          <div class="form-label">🧬 开启人设自我迭代（autoEvolve）</div>
+          <div class="form-desc">允许猫猫根据主动爬取收集的热词库与刷视频见闻，自动吸收新口癖并微调表达习惯（可随时在下方审删）</div>
+        </div>
+        <label class="switch">
+          <input id="ps-auto-evolve" type="checkbox" checked>
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="btn-row">
+        <button id="btn-save-persona" class="btn primary">💾 保存人设</button>
+        <button id="btn-evolve-now" class="btn ok">🧬 根据当前词库自我迭代一次</button>
+      </div>
+
+      <details class="cookie-fallback" style="margin-top:12px;">
+        <summary>👁️ 查看当前编译生效的完整人设提示词（放风与主动聊天都会自动加载）</summary>
+        <pre id="ps-compiled-preview" class="prompt-preview"></pre>
+      </details>
+    </div>
+
+    <!-- Evolved Traits & Evolution Log -->
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">🌱 已自我迭代沉淀的特征</h3>
+            <div class="card-sub">不喜欢的可以一键关掉或删掉，完全可控</div>
+          </div>
+          <span id="badge-traits-count" class="pill ok">0 条</span>
+        </div>
+        <div id="evolved-traits-list"><div class="empty-box">还没有自我迭代特征，刷几轮抖音攒点词库后点上方按钮试试。</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">📈 人设演进历史</h3>
+            <div class="card-sub">每次自我成长的版本记录</div>
+          </div>
+          <span id="badge-persona-ver" class="pill cyan">v1</span>
+        </div>
+        <div id="evolution-history-list"><div class="empty-box">暂无迭代记录。</div></div>
+      </div>
+    </div>
+
+    <!-- Active Lexicon Bank -->
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">📚 主动爬取收集的词库</h3>
+          <div class="card-sub">刷抖音视频和热评时自动/主动攒下来的热梗、反应句、萌宠词、抽象表达（重复刷到自动加热度）</div>
+        </div>
+        <div class="btn-row" style="margin-top:0;">
+          <button id="btn-clear-lexicon" class="btn danger sm">清空词库</button>
+        </div>
+      </div>
+
+      <!-- Manual add term bar -->
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+        <input id="lex-add-term" class="input" style="flex:1;min-width:140px;" type="text" placeholder="手动投喂新词/梗，如：已老实求放过">
+        <select id="lex-add-cat" class="select">
+          <option value="slang">流行热梗</option>
+          <option value="reaction">反应短句</option>
+          <option value="meme_pattern">评论句式</option>
+          <option value="pet">萌宠专用</option>
+          <option value="abstract">抽象黑话</option>
+          <option value="social">聊天搭话</option>
+        </select>
+        <input id="lex-add-meaning" class="input" style="flex:1;min-width:160px;" type="text" placeholder="可选：用法/场景说明">
+        <button id="btn-lex-add" class="btn ok sm">➕ 收入词库</button>
+      </div>
+
+      <!-- Filter bar -->
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+        <input id="lex-search" class="input" style="flex:1;min-width:180px;" type="text" placeholder="搜索词条、释义或来源视频...">
+        <select id="lex-filter-cat" class="select">
+          <option value="all">全部分类</option>
+          <option value="slang">流行热梗</option>
+          <option value="reaction">反应短句</option>
+          <option value="meme_pattern">评论句式</option>
+          <option value="pet">萌宠专用</option>
+          <option value="abstract">抽象黑话</option>
+          <option value="social">聊天搭话</option>
+        </select>
+      </div>
+
+      <div id="lexicon-list"><div class="empty-box">词库还是空的，开启放风自动收集或手动投喂几个梗词吧。</div></div>
+    </div>
+  </section>
+
+  <!-- Tab 4: Harvested Top Comments -->
   <section id="page-harvested" class="page">
     <div class="card">
       <div class="card-header">
         <div>
           <h3 class="card-title">🔥 自动攒的高赞热评语料库</h3>
-          <div class="card-sub">刷抖音顺手存下来的真人神评，点一下就能复制喂给「说人话」技能</div>
+          <div class="card-sub">刷抖音顺手存下来的真人神评，可一键复制或直接提炼收进词库</div>
         </div>
         <div class="btn-row" style="margin-top:0;">
           <button id="btn-copy-harvested" class="btn primary sm">📋 复制前 20 条</button>
           <button id="btn-clear-harvested" class="btn danger sm">清空</button>
         </div>
       </div>
-      <input id="harvest-search" class="input full" type="text" placeholder="搜索热评关键词或视频标题..." style="margin-top:0;margin-bottom:12px;">
-      <div id="harvested-list">
-        <div class="empty-box">暂无采集到的热评语料。</div>
-      </div>
+      <input id="harvest-search" class="input full" type="text" placeholder="搜索热评关键词或视频标题..." style="margin-bottom:12px;">
+      <div id="harvested-list"><div class="empty-box">暂无采集到的热评语料。</div></div>
     </div>
   </section>
 
-  <!-- Tab 3: Live Activity -->
+  <!-- Tab 5: Live Activity -->
   <section id="page-activity" class="page">
     <div class="card">
       <div class="card-header">
         <div>
           <h3 class="card-title">📜 实时动态日志</h3>
-          <div class="card-sub">猫猫什么时候出门、看了啥、发了哪条评、有没有撞验证，全记在这里</div>
+          <div class="card-sub">划走了啥、点赞/收藏/评论/分享了啥、主动找谁聊了天、收了哪些词库、人设怎么演进，全记在这里</div>
         </div>
         <button id="btn-clear-activity" class="btn danger sm">清空日志</button>
       </div>
-      <div id="activity-list">
-        <div class="empty-box">暂无动态日志。</div>
-      </div>
+      <div id="activity-list"><div class="empty-box">暂无动态日志。</div></div>
     </div>
   </section>
 </div>
@@ -817,10 +1155,33 @@
   var state = {
     page: 'home',
     status: null,
+    contacts: { online: false, friends: [], groups: [], warning: '' },
+    selectedFriends: new Set(),
+    selectedGroups: new Set(),
+    personaOverview: null,
+    lexicon: [],
     harvested: [],
     activity: [],
-    qrScanning: false,
+    openHistoryKey: '',
+    historyCache: {},
+    hydrated: { home: false, social: false, persona: false },
+    dirty: { home: false, social: false, persona: false },
   };
+
+  function setDirty(section, val) {
+    state.dirty[section] = Boolean(val);
+    var cfgMap = {
+      home: { id: 'btn-save-all', base: '💾 保存全部设置', dirtyText: '💾 保存全部设置（未保存）' },
+      social: { id: 'btn-save-social', base: '💾 保存主动社交策略与勾选名单', dirtyText: '💾 保存主动社交策略与勾选名单（未保存）' },
+      persona: { id: 'btn-save-persona', base: '💾 保存人设', dirtyText: '💾 保存人设（未保存）' },
+    };
+    var info = cfgMap[section];
+    if (!info) return;
+    var btn = document.getElementById(info.id);
+    if (!btn) return;
+    btn.textContent = state.dirty[section] ? info.dirtyText : info.base;
+    btn.classList.toggle('dirty', state.dirty[section]);
+  }
 
   function esc(s) {
     return String(s == null ? '' : s)
@@ -844,7 +1205,7 @@
     el.textContent = String(msg || '');
     el.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 3000);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 3200);
   }
 
   try {
@@ -882,7 +1243,11 @@
   }
 
   window.setConsolePage = function (pageName) {
-    var map = { overview: 'home', safety: 'home', drafts: 'home', home: 'home', harvested: 'harvested', activity: 'activity' };
+    var map = {
+      overview: 'home', safety: 'home', drafts: 'home', home: 'home',
+      social: 'social', persona: 'persona', lexicon: 'persona',
+      harvested: 'harvested', activity: 'activity',
+    };
     var target = map[pageName] || 'home';
     state.page = target;
     document.querySelectorAll('.nav-tab').forEach(function (btn) {
@@ -891,27 +1256,22 @@
     document.querySelectorAll('.page').forEach(function (sec) {
       sec.classList.toggle('active', sec.id === 'page-' + target);
     });
+    if (target === 'social') loadContacts();
+    if (target === 'persona') { loadPersona(); loadLexicon(); }
     if (target === 'harvested') loadHarvested();
     if (target === 'activity') loadActivity();
   };
 
   function renderDyonebot(dy) {
     if (!dy) return;
-    state.qrScanning = Boolean(dy.qrRunning);
-
     var pillChat = document.getElementById('pill-chat');
     var badgeDy = document.getElementById('badge-dyonebot');
     var statChat = document.getElementById('stat-chat');
     var statChatHint = document.getElementById('stat-chat-hint');
 
     var clsMap = {
-      running: 'ok',
-      running_readonly: 'warn',
-      running_blocked: 'warn',
-      scanning: 'warn',
-      ready: 'cyan',
-      need_login: 'warn',
-      not_installed: 'err',
+      running: 'ok', running_readonly: 'warn', running_blocked: 'warn',
+      scanning: 'warn', ready: 'cyan', need_login: 'warn', not_installed: 'err',
     };
     var c = clsMap[dy.phase] || '';
     pillChat.className = 'pill ' + c;
@@ -922,22 +1282,22 @@
     var wl = dy.hakimiWhitelist || {};
     if (dy.bridgeRunning && !dy.canSendMessages) {
       statChat.textContent = '仅能收信';
-      statChatHint.textContent = '缺发信密钥（请补录下方第 ② 步）';
+      statChatHint.textContent = '缺发信密钥（请补录第 ② 步）';
     } else if (dy.bridgeRunning && wl.blockingAll) {
       statChat.textContent = '白名单拦截';
-      statChatHint.textContent = '请在哈基米控制台填入私聊好友 ID';
+      statChatHint.textContent = '哈基米私聊白名单为空';
     } else if (dy.bridgeRunning) {
       statChat.textContent = '运行中';
-      statChatHint.textContent = '收发凭据齐备，已连入哈基米控制台';
+      statChatHint.textContent = '收发凭据齐备，可读写好友/群聊';
     } else if (dy.qrRunning) {
       statChat.textContent = '等扫码';
-      statChatHint.textContent = '请拿抖音小号扫下方二维码';
+      statChatHint.textContent = '请拿抖音 App 扫下方二维码';
     } else if (dy.loggedIn) {
       statChat.textContent = '已登录';
-      statChatHint.textContent = '已存 ' + (dy.cookieCount || 0) + ' 项凭据，点下方即可启动';
+      statChatHint.textContent = '已存 ' + (dy.cookieCount || 0) + ' 项凭据，点下方启动';
     } else {
       statChat.textContent = '未登录';
-      statChatHint.textContent = '点下方按钮扫一次码即可';
+      statChatHint.textContent = '点下方按钮扫码或粘贴凭据';
     }
 
     var qrBox = document.getElementById('qr-box');
@@ -946,11 +1306,9 @@
     } else if (dy.qrRunning) {
       qrBox.innerHTML = '正在向抖音申请<br>最新二维码...<br>请等 3 秒';
     } else if (dy.bridgeRunning && !dy.canSendMessages) {
-      qrBox.innerHTML = '<div style="color:#d97706;font-weight:800;font-size:13px;">⚠️ 已连上但缺发信密钥<br><span style="font-weight:400;font-size:12px;color:#475569;">请补录下方第 ② 步即可回私信</span></div>';
-    } else if (dy.bridgeRunning && wl.blockingAll) {
-      qrBox.innerHTML = '<div style="color:#d97706;font-weight:800;font-size:13px;">⚠️ 哈基米白名单为空<br><span style="font-weight:400;font-size:12px;color:#475569;">请把好友 ID 加进白名单</span></div>';
+      qrBox.innerHTML = '<div style="color:#d97706;font-weight:800;font-size:13px;">⚠️ 已连上但缺发信密钥<br><span style="font-weight:400;font-size:12px;color:#475569;">补录第 ② 步即可主动发信</span></div>';
     } else if (dy.bridgeRunning) {
-      qrBox.innerHTML = '<div style="color:#16a34a;font-weight:800;font-size:14px;">✅ 收发全通运行中<br><span style="font-weight:400;font-size:12px;color:#475569;">无需重复扫码</span></div>';
+      qrBox.innerHTML = '<div style="color:#16a34a;font-weight:800;font-size:14px;">✅ 收发全通运行中<br><span style="font-weight:400;font-size:12px;color:#475569;">可主动聊与分享视频</span></div>';
     } else if (dy.loggedIn) {
       qrBox.innerHTML = '<div style="color:#0891b2;font-weight:800;font-size:13px;">✅ 已有登录态<br><span style="font-weight:400;font-size:12px;color:#475569;">可直接点启动聊天</span></div>';
     } else {
@@ -964,61 +1322,45 @@
     document.getElementById('btn-bridge-stop').disabled = !dy.bridgeRunning;
 
     var detailParts = [];
-    if (dy.qrUpdatedAt) detailParts.push('二维码更新于 ' + fmtTime(dy.qrUpdatedAt) + '（约 60 秒自动换新）');
+    if (dy.qrUpdatedAt) detailParts.push('二维码更新于 ' + fmtTime(dy.qrUpdatedAt));
     if (dy.bridgeStartedAt && dy.bridgeRunning) detailParts.push('聊天桥启动于 ' + fmtTime(dy.bridgeStartedAt));
     document.getElementById('dyonebot-detail').textContent = detailParts.join(' · ');
 
-    // Health badges: receive / send keys / Hakimipara whitelist
     var healthEl = document.getElementById('dyonebot-health');
+    var riskGuard = dy.groupRiskGuard || { activeCount: 0, items: [] };
     if (healthEl) {
       var recvPill = dy.loggedIn
-        ? '<span class="pill ok"><span class="dot"></span>收消息 Cookie 已就绪 (' + (dy.cookieCount || 0) + ')</span>'
+        ? '<span class="pill ok"><span class="dot"></span>Cookie 已就绪 (' + (dy.cookieCount || 0) + ')</span>'
         : '<span class="pill warn"><span class="dot"></span>未导入 Cookie</span>';
       var sendPill = dy.canSendMessages
         ? '<span class="pill ok"><span class="dot"></span>发信密钥已齐备</span>'
-        : (dy.hasSendKeys && !dy.sendKeysMatchCookie
-          ? '<span class="pill err"><span class="dot"></span>发信密钥与 Cookie 不同步</span>'
-          : '<span class="pill warn"><span class="dot"></span>缺发信密钥（仅能收不能回）</span>');
-      var wlPill = !wl.installed
-        ? ''
-        : (wl.blockingAll
-          ? '<span class="pill err"><span class="dot"></span>哈基米白名单为空（私信全被拦截）</span>'
-          : '<span class="pill ok"><span class="dot"></span>哈基米白名单已放行 (' + ((wl.allowPrivate || []).length + (wl.allowGroups || []).length + (wl.ownerQQ ? 1 : 0)) + ')</span>');
-      healthEl.innerHTML = recvPill + sendPill + wlPill;
+        : '<span class="pill warn"><span class="dot"></span>缺发信密钥（仅能收）</span>';
+      var riskPill = riskGuard.activeCount > 0
+        ? '<span class="pill danger"><span class="dot"></span>🚨 群聊 7523 熔断 (' + riskGuard.activeCount + ')</span>'
+        : '';
+      healthEl.innerHTML = recvPill + sendPill + riskPill;
     }
 
     var recent = Array.isArray(dy.recentLogs) ? dy.recentLogs : [];
-    var logFailure = '';
-    for (var i = recent.length - 1; i >= 0; i -= 1) {
-      if (/LOGIN_FAILED|error_code=|RuntimeError|失败/i.test(recent[i])) {
-        logFailure = recent[i];
-        break;
-      }
-    }
-    var errText = dy.qrLastError || dy.bridgeLastError || (!dy.loggedIn ? logFailure : '');
+    var errText = dy.qrLastError || dy.bridgeLastError || '';
     var errBox = document.getElementById('dyonebot-error');
     var warnHtmlParts = [];
-    if (dy.loggedIn && !dy.canSendMessages) {
-      warnHtmlParts.push('<b>⚠️ 当前仅能收私信，还不能回私信：</b>抖音发消息强校验 <code>bd-ticket-guard</code>，请展开下方 <b>「第 ② 步：发信安全密钥」</b> 跑一行控制台命令粘进来就能回复。');
-      if (!window.__dyAutoOpenedCookieFallback) {
-        window.__dyAutoOpenedCookieFallback = true;
-        var fbKey = document.getElementById('cookie-fallback');
-        if (fbKey) fbKey.open = true;
-      }
+    if (riskGuard.activeCount > 0 && Array.isArray(riskGuard.items)) {
+      riskGuard.items.forEach(function (g) {
+        var gid = g.groupId || g.conversationId || '未知群聊';
+        warnHtmlParts.push(
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">' +
+            '<div><b>🚨 群聊 ' + esc(gid) + ' 触发抖音 7523 仅自己可见风控：</b>已自动熔断暂停自动群发（剩余约 ' + esc(g.remainingText || '') + '，私聊不受影响）。</div>' +
+            '<button class="btn sm danger" type="button" data-clear-risk-group="' + esc(gid) + '">解除该群熔断</button>' +
+          '</div>'
+        );
+      });
     }
-    if (wl.installed && wl.blockingAll) {
-      warnHtmlParts.push('<b>⚠️ AGY哈基米控制台白名单为空：</b>对方发来的私信会被当成未授权会话忽略。请在「AGY哈基米控制台 → 访问与安全」里把下面的好友 ID 加入私聊白名单。');
+    if (dy.loggedIn && !dy.canSendMessages) {
+      warnHtmlParts.push('<b>⚠️ 缺少发信密钥：</b>请展开下方补录第 ② 步发信安全密钥，即可主动找好友/群聊说话与分享视频。');
     }
     if (errText && !dy.bridgeRunning) {
-      var is2046 = /2046/.test(errText);
-      warnHtmlParts.push(is2046
-        ? '<b>⚠️ 抖音触发了安全验证 (error_code=2046)：</b>' + esc(errText) + '<br><span style="color:var(--text-secondary);">建议先在抖音 App 完成安全验证、稍等几分钟再扫，或直接展开下方手动导入凭据。</span>'
-        : '<b>⚠️ 最近异常：</b>' + esc(errText));
-      if (is2046 && !dy.loggedIn && !window.__dyAutoOpenedCookieFallback) {
-        window.__dyAutoOpenedCookieFallback = true;
-        var fb = document.getElementById('cookie-fallback');
-        if (fb) fb.open = true;
-      }
+      warnHtmlParts.push('<b>⚠️ 最近异常：</b>' + esc(errText));
     }
     if (warnHtmlParts.length > 0) {
       errBox.innerHTML = warnHtmlParts.join('<div style="margin-top:6px;"></div>');
@@ -1028,24 +1370,19 @@
       errBox.textContent = '';
     }
 
-    // Recent incoming private senders (easy ID copy for Hakimipara whitelist)
     var sendersEl = document.getElementById('dyonebot-senders');
     var senders = Array.isArray(dy.recentSenders) ? dy.recentSenders : [];
     if (sendersEl && senders.length > 0) {
-      sendersEl.innerHTML = '<div style="font-weight:700;margin-bottom:4px;">📩 最近收到过的抖音私聊好友 ID（可直接复制填进哈基米私聊白名单）：</div>' +
+      sendersEl.innerHTML = '<div style="font-weight:700;margin-bottom:4px;">📩 最近收到过的抖音私聊好友 ID：</div>' +
         senders.map(function (s) {
-          var badge = s.allowed
-            ? '<span class="pill ok" style="padding:1px 7px;font-size:11px;">已放行</span>'
-            : '<span class="pill warn" style="padding:1px 7px;font-size:11px;">未在白名单</span>';
           return '<div class="sender-row">' +
-            '<div><code>' + esc(s.senderId) + '</code> ' + badge + ' <span style="color:var(--muted);">最近消息：' + esc(s.lastText) + '</span></div>' +
+            '<div><code>' + esc(s.senderId) + '</code> <span style="color:var(--muted);">' + esc(s.lastText) + '</span></div>' +
             '<button class="btn sm" type="button" data-copy-uid="' + esc(s.senderId) + '">复制 ID</button>' +
           '</div>';
         }).join('');
       sendersEl.classList.add('show');
     } else if (sendersEl) {
       sendersEl.classList.remove('show');
-      sendersEl.innerHTML = '';
     }
 
     var logBox = document.getElementById('dyonebot-logs');
@@ -1054,12 +1391,12 @@
       logBox.classList.add('show');
     } else {
       logBox.classList.remove('show');
-      logBox.textContent = '';
     }
   }
 
-  function renderStatus(st) {
+  function renderStatus(st, opts) {
     if (!st) return;
+    var forceSyncForms = Boolean(opts && opts.forceSyncForms);
     state.status = st;
     var b = st.browser || {};
     var cfg = st.config || {};
@@ -1068,11 +1405,31 @@
     var rCfg = roamData.config || cfg.roam || {};
     var rRt = roamData.runtime || {};
     var rDec = roamData.decision || {};
-    var activeId = document.activeElement ? document.activeElement.id : '';
+    var soc = st.social || {};
+    var socCfg = soc.config || cfg.social || {};
+    var socQ = soc.quota || {};
+    var psOv = st.persona || {};
+    var ps = psOv.persona || {};
+    var lexStats = psOv.lexiconStats || {};
 
     if (st.dyonebot) renderDyonebot(st.dyonebot);
 
-    // Captcha alert
+    // Topbar persona pill & card
+    var pVer = ps.version || 1;
+    var pName = ps.name || '哈基米猫猫';
+    document.getElementById('pill-persona').innerHTML = '<span class="dot"></span>' + esc(pName) + ' v' + pVer;
+    document.getElementById('stat-persona').textContent = 'v' + pVer + ' · ' + (lexStats.total || 0) + '词';
+    document.getElementById('stat-persona-hint').textContent =
+      pName + ' · 自动迭代' + (ps.autoEvolve !== false ? '开' : '关') + ' · 已吸收 ' + (lexStats.adopted || 0) + ' 词';
+
+    // Social card
+    document.getElementById('stat-social').textContent = (socQ.used || 0) + ' / ' + (socQ.limit != null ? socQ.limit : 12);
+    document.getElementById('stat-social-hint').textContent =
+      (socCfg.proactiveEnabled ? '主动搭话已开' : '主动搭话已关')
+      + ' · 分享' + (socCfg.allowShareVideos !== false ? '开' : '关')
+      + (socQ.inQuietHours ? ' (勿扰时段)' : '');
+
+    // Captcha banner
     var hasCaptcha = Boolean(b.captchaRequired || rRt.state === 'paused_captcha');
     document.getElementById('banner-captcha').classList.toggle('show', hasCaptcha);
     if (b.captchaReason) {
@@ -1080,69 +1437,291 @@
         b.captchaReason + '。请在 Antigravity 内置浏览器窗格里手动划完验证，再点右侧恢复。';
     }
 
-    // Roam status
+    // Roam badges
     var rKey = rRt.state || 'idle';
-    var rLabels = {
-      idle: rCfg.enabled ? '定时待命中' : '已关闭',
-      queued: '排队出发',
-      running: '正在刷抖音',
-      paused_captcha: '遇验证码暂停',
-      paused_login: '待扫码暂停',
-      stopped: '已叫停',
-    };
-    var rClasses = {
-      idle: rCfg.enabled ? 'cyan' : '',
-      queued: 'warn',
-      running: 'ok',
-      paused_captcha: 'err',
-      paused_login: 'warn',
-      stopped: 'warn',
-    };
+    var rLabels = { idle: rCfg.enabled ? '定时待命中' : '已关闭', queued: '排队出发', running: '正在刷抖音', paused_captcha: '遇验证码暂停', paused_login: '待扫码暂停', stopped: '已叫停' };
+    var rClasses = { idle: rCfg.enabled ? 'cyan' : '', queued: 'warn', running: 'ok', paused_captcha: 'err', paused_login: 'warn', stopped: 'warn' };
     var rLabel = rLabels[rKey] || '待机';
     var rCls = rClasses[rKey] || '';
 
-    var pillRoam = document.getElementById('pill-roam');
-    pillRoam.className = 'pill ' + rCls;
-    pillRoam.innerHTML = '<span class="dot"></span>放风：' + rLabel;
-
-    var badgeRoam = document.getElementById('badge-roam');
-    badgeRoam.className = 'pill ' + rCls;
-    badgeRoam.textContent = rLabel;
-
+    document.getElementById('pill-roam').className = 'pill ' + rCls;
+    document.getElementById('pill-roam').innerHTML = '<span class="dot"></span>放风：' + rLabel;
+    document.getElementById('badge-roam').className = 'pill ' + rCls;
+    document.getElementById('badge-roam').textContent = rLabel;
     document.getElementById('stat-roam').textContent = rLabel;
+
     var roamHint = rDec.message || (rCfg.enabled ? ('允许时段 ' + (rCfg.window || '09:00-23:30')) : '总开关已关');
     if (rRt.currentRun) {
-      roamHint = '已看 ' + (rRt.currentRun.videosSeen || 0) + '/' + (rRt.currentRun.maxVideos || 12)
-        + ' 条 · 已评 ' + (rRt.currentRun.commentsPosted || 0) + '/' + (rRt.currentRun.maxComments || 4)
-        + ' · 剩 ' + Math.ceil((rRt.remainingSec || 0) / 60) + ' 分钟';
+      var cr = rRt.currentRun;
+      roamHint = '看' + (cr.videosSeen || 0) + ' 划' + (cr.videosSkipped || 0)
+        + ' 赞' + (cr.likesDone || 0) + ' 藏' + (cr.favoritesDone || 0)
+        + ' 评' + (cr.commentsPosted || 0) + ' 享' + (cr.sharesDone || 0)
+        + ' · 剩' + Math.ceil((rRt.remainingSec || 0) / 60) + '分';
     }
     document.getElementById('stat-roam-hint').textContent = roamHint;
     document.getElementById('roam-status-line').textContent =
       (rRt.lastFinishedAt ? ('上次收队 ' + fmtTime(rRt.lastFinishedAt) + ' · ') : '') + roamHint;
 
-    // Quota stats
+    // Quota inline
     var limit = q.limit != null ? q.limit : 100;
     var used = q.used || 0;
-    document.getElementById('stat-quota').textContent = used + ' / ' + limit;
-    document.getElementById('stat-quota-hint').textContent =
-      (q.cooldownRemainingSec > 0 ? ('冷却中剩 ' + q.cooldownRemainingSec + 's') : '冷却就绪') +
-      ' · 最小间隔 ' + (cfg.minIntervalSec || 30) + 's';
-    var pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
-    document.getElementById('quota-bar').style.width = pct + '%';
+    document.getElementById('stat-quota-inline').textContent =
+      '今日已评 ' + used + ' / ' + limit + ' · ' + (q.cooldownRemainingSec > 0 ? ('冷却剩 ' + q.cooldownRemainingSec + 's') : '冷却就绪');
+    document.getElementById('quota-bar').style.width = (limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0) + '%';
 
-    // Sync inputs only when not editing
-    document.getElementById('roam-enabled').checked = Boolean(rCfg.enabled);
-    if (activeId !== 'roam-window') document.getElementById('roam-window').value = rCfg.window || '09:00-23:30';
-    if (activeId !== 'roam-interval') document.getElementById('roam-interval').value = String(rCfg.intervalMin != null ? rCfg.intervalMin : 30);
-    if (activeId !== 'roam-duration') document.getElementById('roam-duration').value = String(rCfg.durationMin != null ? rCfg.durationMin : 10);
-    if (activeId !== 'roam-max-videos') document.getElementById('roam-max-videos').value = String(rCfg.maxVideosPerRun != null ? rCfg.maxVideosPerRun : 12);
-    if (activeId !== 'roam-max-comments') document.getElementById('roam-max-comments').value = String(rCfg.maxCommentsPerRun != null ? rCfg.maxCommentsPerRun : 4);
-    if (activeId !== 'roam-keywords') document.getElementById('roam-keywords').value = Array.isArray(rCfg.keywords) ? rCfg.keywords.join(', ') : '';
-    if (activeId !== 'roam-skip') document.getElementById('roam-skip').value = Array.isArray(rCfg.skipKeywords) ? rCfg.skipKeywords.join(', ') : '';
-    document.getElementById('roam-use-memes').checked = rCfg.useMemes !== false;
-    document.getElementById('cfg-allow-comment').checked = Boolean(cfg.allowPublicComment);
-    if (activeId !== 'cfg-daily-limit') document.getElementById('cfg-daily-limit').value = String(cfg.dailyCommentLimit != null ? cfg.dailyCommentLimit : 100);
-    if (activeId !== 'cfg-min-interval') document.getElementById('cfg-min-interval').value = String(cfg.minIntervalSec != null ? cfg.minIntervalSec : 30);
+    // Home inputs sync: 仅首次加载或显式保存/刷新且无未保存改动时才回填，彻底杜绝轮询弹回
+    if (!state.hydrated.home || (forceSyncForms && !state.dirty.home)) {
+      document.getElementById('roam-enabled').checked = Boolean(rCfg.enabled);
+      document.getElementById('roam-window').value = rCfg.window || '09:00-23:30';
+      document.getElementById('roam-interval').value = String(rCfg.intervalMin != null ? rCfg.intervalMin : 30);
+      document.getElementById('roam-duration').value = String(rCfg.durationMin != null ? rCfg.durationMin : 10);
+      document.getElementById('roam-max-videos').value = String(rCfg.maxVideosPerRun != null ? rCfg.maxVideosPerRun : 12);
+      document.getElementById('roam-max-comments').value = String(rCfg.maxCommentsPerRun != null ? rCfg.maxCommentsPerRun : 4);
+      document.getElementById('roam-max-likes').value = String(rCfg.maxLikesPerRun != null ? rCfg.maxLikesPerRun : 8);
+      document.getElementById('roam-max-favorites').value = String(rCfg.maxFavoritesPerRun != null ? rCfg.maxFavoritesPerRun : 4);
+      document.getElementById('roam-max-shares').value = String(rCfg.maxSharesPerRun != null ? rCfg.maxSharesPerRun : 2);
+      document.getElementById('roam-allow-like').checked = rCfg.allowLike !== false;
+      document.getElementById('roam-allow-favorite').checked = rCfg.allowFavorite !== false;
+      document.getElementById('roam-allow-share').checked = rCfg.allowShare !== false;
+      document.getElementById('roam-allow-proactive-chat').checked = rCfg.allowProactiveChat !== false;
+      document.getElementById('roam-auto-lexicon').checked = rCfg.autoCollectLexicon !== false;
+      document.getElementById('roam-use-memes').checked = rCfg.useMemes !== false;
+      document.getElementById('cfg-allow-comment').checked = Boolean(cfg.allowPublicComment);
+      document.getElementById('cfg-daily-limit').value = String(cfg.dailyCommentLimit != null ? cfg.dailyCommentLimit : 100);
+      document.getElementById('cfg-min-interval').value = String(cfg.minIntervalSec != null ? cfg.minIntervalSec : 30);
+      document.getElementById('roam-taste').value = rCfg.tasteProfile || '';
+      document.getElementById('roam-keywords').value = Array.isArray(rCfg.keywords) ? rCfg.keywords.join(', ') : '';
+      document.getElementById('roam-skip').value = Array.isArray(rCfg.skipKeywords) ? rCfg.skipKeywords.join(', ') : '';
+      state.hydrated.home = true;
+    }
+
+    // Social page config sync: 同理，绝不覆盖用户正在修改的开关与输入框
+    if (!state.hydrated.social || (forceSyncForms && !state.dirty.social)) {
+      document.getElementById('soc-proactive-enabled').checked = Boolean(socCfg.proactiveEnabled);
+      document.getElementById('soc-allow-share').checked = socCfg.allowShareVideos !== false;
+      document.getElementById('soc-allow-private').checked = socCfg.allowPrivateProactive !== false;
+      document.getElementById('soc-allow-group').checked = socCfg.allowGroupProactive !== false;
+      document.getElementById('soc-daily-limit').value = String(socCfg.dailyProactiveLimit != null ? socCfg.dailyProactiveLimit : 12);
+      document.getElementById('soc-cooldown-min').value = String(socCfg.cooldownMinutesPerTarget != null ? socCfg.cooldownMinutesPerTarget : 60);
+      document.getElementById('soc-quiet-hours').value = socCfg.quietHours || '';
+      state.hydrated.social = true;
+    }
+
+    renderSocialHistory(soc.recentHistory || []);
+  }
+
+  // ── Social Contacts & History ─────────────────────────────────────────────
+  function renderContacts() {
+    var c = state.contacts || {};
+    var stBadge = document.getElementById('soc-contacts-status');
+    stBadge.className = 'pill ' + (c.online ? 'ok' : 'warn');
+    stBadge.textContent = c.online ? 'dyonebot 实时在线' : (c.reachable ? '仅缓存模式（需补录发信密钥）' : '离线缓存模式');
+    var warnEl = document.getElementById('soc-contacts-warning');
+    if (warnEl) {
+      if (c.warning) {
+        warnEl.innerHTML = '<b>⚠️ 实时拉取好友/群聊受阻（已降级显示本地缓存）：</b>' + esc(c.warning);
+        warnEl.classList.add('show');
+      } else {
+        warnEl.classList.remove('show');
+        warnEl.textContent = '';
+      }
+    }
+
+    var friends = Array.isArray(c.friends) ? c.friends : [];
+    var groups = Array.isArray(c.groups) ? c.groups : [];
+    document.getElementById('badge-friends-count').textContent = friends.length + ' 人';
+    document.getElementById('badge-groups-count').textContent = groups.length + ' 个';
+
+    var fList = document.getElementById('friends-list');
+    if (friends.length === 0) {
+      fList.innerHTML = '<div class="empty-box">暂未读取到好友（请先在首页启动 dyonebot 全自动聊天桥）。</div>';
+    } else {
+      fList.innerHTML = friends.map(function (f) {
+        var checked = state.selectedFriends.has(f.userId) ? 'checked' : '';
+        var coolPill = f.cooldownRemainingMin > 0
+          ? '<span class="pill warn" style="padding:1px 7px;font-size:11px;">冷却 ' + f.cooldownRemainingMin + '分</span>'
+          : '<span class="pill ok" style="padding:1px 7px;font-size:11px;">可主动聊</span>';
+        var hKey = 'private:' + f.userId;
+        var drawer = state.openHistoryKey === hKey ? renderHistoryDrawer(state.historyCache[hKey]) : '';
+        return '<div class="contact-row">' +
+          '<div class="contact-left">' +
+            '<input type="checkbox" data-pick-friend="' + esc(f.userId) + '" ' + checked + '>' +
+            '<div>' +
+              '<div><b>' + esc(f.nickname) + '</b> <code style="font-size:11px;color:var(--muted);">' + esc(f.userId) + '</code> ' + coolPill + '</div>' +
+              (f.lastMessage ? '<div style="font-size:12px;color:var(--text-secondary);">最近：' + esc(f.lastMessage) + '</div>' : '') +
+            '</div>' +
+          '</div>' +
+          '<div style="display:flex;gap:6px;">' +
+            '<button class="btn sm" data-view-hist="private:' + esc(f.userId) + '">看记录</button>' +
+            '<button class="btn sm ok" data-fill-target="private:' + esc(f.userId) + '">选TA聊</button>' +
+          '</div>' +
+          drawer +
+        '</div>';
+      }).join('');
+    }
+
+    var gList = document.getElementById('groups-list');
+    if (groups.length === 0) {
+      gList.innerHTML = '<div class="empty-box">暂未读取到群聊（请先在首页启动 dyonebot 全自动聊天桥）。</div>';
+    } else {
+      gList.innerHTML = groups.map(function (g) {
+        var checked = state.selectedGroups.has(g.groupId) ? 'checked' : '';
+        var coolPill = g.cooldownRemainingMin > 0
+          ? '<span class="pill warn" style="padding:1px 7px;font-size:11px;">冷却 ' + g.cooldownRemainingMin + '分</span>'
+          : '<span class="pill ok" style="padding:1px 7px;font-size:11px;">可冒泡</span>';
+        var hKey = 'group:' + g.groupId;
+        var drawer = state.openHistoryKey === hKey ? renderHistoryDrawer(state.historyCache[hKey]) : '';
+        return '<div class="contact-row">' +
+          '<div class="contact-left">' +
+            '<input type="checkbox" data-pick-group="' + esc(g.groupId) + '" ' + checked + '>' +
+            '<div>' +
+              '<div><b>' + esc(g.groupName) + '</b> <span style="font-size:11.5px;color:var(--muted);">(' + (g.memberCount || 0) + '人 · ' + esc(g.groupId) + ')</span> ' + coolPill + '</div>' +
+              (g.lastMessage ? '<div style="font-size:12px;color:var(--text-secondary);">最近：' + esc(g.lastMessage) + '</div>' : '') +
+            '</div>' +
+          '</div>' +
+          '<div style="display:flex;gap:6px;">' +
+            '<button class="btn sm" data-view-hist="group:' + esc(g.groupId) + '">看群聊</button>' +
+            '<button class="btn sm ok" data-fill-target="group:' + esc(g.groupId) + '">选群聊</button>' +
+          '</div>' +
+          drawer +
+        '</div>';
+      }).join('');
+    }
+  }
+
+  function fmtChatText(raw) {
+    return String(raw || '')
+      .replace(/\[CQ:image[^\]]*\]/gi, '[图片]')
+      .replace(/\[CQ:face[^\]]*\]/gi, '[表情]')
+      .replace(/\[CQ:video[^\]]*\]/gi, '[视频]')
+      .replace(/\[CQ:at,qq=([^,\]]+)[^\]]*\]/gi, '@$1')
+      .replace(/\[CQ:([a-z0-9_]+)[^\]]*\]/gi, '[$1]')
+      .trim();
+  }
+
+  function renderHistoryDrawer(hist) {
+    if (!hist) return '<div class="history-drawer" style="width:100%;">加载中...</div>';
+    var msgs = Array.isArray(hist.messages) ? hist.messages : [];
+    if (msgs.length === 0) {
+      return '<div class="history-drawer" style="width:100%;color:var(--muted);">暂无最近聊天记录。</div>';
+    }
+    return '<div class="history-drawer" style="width:100%;">' +
+      msgs.slice(-10).map(function (m) {
+        return '<div style="padding:3px 0;border-bottom:1px solid var(--border);">' +
+          '<span style="color:var(--muted);margin-right:6px;">' + esc(fmtTime(m.time)) + '</span>' +
+          '<b>' + esc(m.senderName || m.senderId) + '：</b>' + esc(fmtChatText(m.text) || '(非文本)') +
+        '</div>';
+      }).join('') +
+    '</div>';
+  }
+
+  function renderSocialHistory(items) {
+    var box = document.getElementById('social-history-list');
+    if (!items || items.length === 0) {
+      box.innerHTML = '<div class="empty-box">暂无主动搭话或视频分享记录。</div>';
+      return;
+    }
+    box.innerHTML = items.map(function (it) {
+      var tag = it.kind === 'share'
+        ? '<span class="pill cyan" style="padding:1px 8px;">📤 分享视频</span>'
+        : '<span class="pill ok" style="padding:1px 8px;">💬 主动搭话</span>';
+      var tgt = (it.targetType === 'group' ? '群聊「' : '好友「') + esc(it.targetName || it.targetId) + '」';
+      return '<div class="item-card">' +
+        '<div class="item-meta"><div>' + tag + ' <b>' + tgt + '</b></div><span>' + esc(fmtTime(it.at)) + '</span></div>' +
+        '<div style="margin-top:6px;white-space:pre-wrap;">' + esc(it.message) + '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  // ── Persona & Lexicon Rendering ───────────────────────────────────────────
+  function renderPersona(ov, forceSync) {
+    if (!ov || !ov.persona) return;
+    state.personaOverview = ov;
+    var p = ov.persona;
+
+    if (!state.hydrated.persona || forceSync || !state.dirty.persona) {
+      document.getElementById('ps-name').value = p.name || '';
+      document.getElementById('ps-identity').value = p.identity || '';
+      document.getElementById('ps-personality').value = p.personality || '';
+      document.getElementById('ps-speaking').value = p.speakingStyle || '';
+      document.getElementById('ps-catchphrases').value = (p.catchphrases || []).join(', ');
+      document.getElementById('ps-social-style').value = p.socialStyle || '';
+      document.getElementById('ps-interests').value = (p.interests || []).join(', ');
+      document.getElementById('ps-dislikes').value = (p.dislikes || []).join(', ');
+      document.getElementById('ps-rules').value = p.customRules || '';
+      document.getElementById('ps-auto-evolve').checked = p.autoEvolve !== false;
+      document.getElementById('persona-preset-select').value = p.presetId || 'sunny_cat';
+      state.hydrated.persona = true;
+    }
+    document.getElementById('ps-compiled-preview').textContent = ov.compiledPrompt || '';
+    document.getElementById('badge-persona-ver').textContent = 'v' + (p.version || 1);
+
+    var traits = Array.isArray(p.evolvedTraits) ? p.evolvedTraits : [];
+    document.getElementById('badge-traits-count').textContent = traits.filter(function (t) { return t.enabled !== false; }).length + ' 条启用';
+    var tBox = document.getElementById('evolved-traits-list');
+    if (traits.length === 0) {
+      tBox.innerHTML = '<div class="empty-box">暂无自我迭代特征。刷抖音收集词库后会自动或手动提炼。</div>';
+    } else {
+      tBox.innerHTML = traits.map(function (t) {
+        var isOn = t.enabled !== false;
+        return '<div class="item-card">' +
+          '<div class="item-meta">' +
+            '<span class="pill ' + (isOn ? 'ok' : '') + '">' + (isOn ? '生效中' : '已停用') + '</span>' +
+            '<span>' + esc(fmtTime(t.createdAt)) + '</span>' +
+          '</div>' +
+          '<div style="margin:6px 0;font-weight:600;">' + esc(t.trait) + '</div>' +
+          (t.reason ? '<div style="font-size:12px;color:var(--text-secondary);">来源：' + esc(t.reason) + '</div>' : '') +
+          '<div class="btn-row" style="margin-top:8px;">' +
+            '<button class="btn sm" data-trait-toggle="' + esc(t.id) + '" data-next="' + (isOn ? '0' : '1') + '">' + (isOn ? '停用' : '启用') + '</button>' +
+            '<button class="btn danger sm" data-trait-del="' + esc(t.id) + '">删除</button>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+    }
+
+    var hist = Array.isArray(p.evolutionHistory) ? p.evolutionHistory : [];
+    var hBox = document.getElementById('evolution-history-list');
+    if (hist.length === 0) {
+      hBox.innerHTML = '<div class="empty-box">暂无版本演进历史。</div>';
+    } else {
+      hBox.innerHTML = hist.slice(0, 12).map(function (ev) {
+        return '<div class="log-row">' +
+          '<span class="pill cyan" style="padding:1px 7px;">v' + esc(ev.version) + '</span>' +
+          '<div style="flex:1;">' +
+            '<div>' + esc(ev.summary) + '</div>' +
+            '<div style="font-size:11.5px;color:var(--muted);">' + esc(fmtTime(ev.at)) + ' · ' + esc(ev.trigger || '') + '</div>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+    }
+  }
+
+  function renderLexicon() {
+    var box = document.getElementById('lexicon-list');
+    var items = state.lexicon || [];
+    if (items.length === 0) {
+      box.innerHTML = '<div class="empty-box">词库还是空的，刷抖音时会自动爬取热词，也可以在上面手动投喂。</div>';
+      return;
+    }
+    var catLabel = { slang: '流行热梗', reaction: '反应短句', meme_pattern: '评论句式', pet: '萌宠', abstract: '抽象黑话', social: '聊天搭话' };
+    box.innerHTML = items.map(function (it) {
+      return '<div class="item-card">' +
+        '<div class="item-meta">' +
+          '<div>' +
+            '<b style="font-size:14.5px;">' + esc(it.term) + '</b> ' +
+            '<span class="pill" style="padding:1px 7px;font-size:11px;">' + esc(catLabel[it.category] || it.category) + '</span> ' +
+            '<span class="pill cyan" style="padding:1px 7px;font-size:11px;">热度 ' + esc(it.weight || 1) + ' · 见 ' + esc(it.seenCount || 1) + ' 次</span> ' +
+            (it.adopted ? '<span class="pill ok" style="padding:1px 7px;font-size:11px;">★ 已吸收进人设</span>' : '') +
+          '</div>' +
+          '<div style="display:flex;gap:6px;">' +
+            '<button class="btn sm ' + (it.adopted ? '' : 'ok') + '" data-lex-adopt="' + esc(it.id) + '" data-next="' + (it.adopted ? '0' : '1') + '">' + (it.adopted ? '取消吸收' : '吸收为口癖') + '</button>' +
+            '<button class="btn danger sm" data-lex-del="' + esc(it.id) + '">删除</button>' +
+          '</div>' +
+        '</div>' +
+        (it.meaning ? '<div style="font-size:12.5px;color:var(--text-secondary);margin-top:5px;">' + esc(it.meaning) + '</div>' : '') +
+        (it.example ? '<div style="font-size:12px;color:var(--muted);margin-top:3px;">例句：「' + esc(it.example) + '」</div>' : '') +
+      '</div>';
+    }).join('');
   }
 
   function renderHarvested() {
@@ -1161,6 +1740,7 @@
         '<div class="item-meta">' +
           '<span>来源：' + esc((item.videoTitle || item.videoUrl || '-').slice(0, 60)) + '</span>' +
           '<div class="btn-row" style="margin-top:0;">' +
+            '<button class="btn ok sm" data-action="to-lexicon" data-text="' + esc(item.text) + '" data-title="' + esc(item.videoTitle || '') + '">收进词库</button>' +
             '<button class="btn sm" data-action="copy-one" data-text="' + esc(item.text) + '">复制</button>' +
             '<button class="btn danger sm" data-action="del-one" data-id="' + esc(item.id) + '">删除</button>' +
           '</div>' +
@@ -1188,12 +1768,49 @@
     }).join('');
   }
 
-  async function loadStatus() {
+  // ── Data Loaders ──────────────────────────────────────────────────────────
+  async function loadStatus(opts) {
     try {
       var res = await api('/api/status?qr=1', 'GET');
-      renderStatus(res);
+      renderStatus(res, opts);
     } catch (err) {
       toast('刷新失败：' + err.message);
+    }
+  }
+
+  async function loadContacts(forceResetSelection) {
+    try {
+      var res = await api('/api/social/contacts', 'GET');
+      state.contacts = res;
+      if (forceResetSelection || !state.dirty.social) {
+        state.selectedFriends = new Set((res.summary && res.summary.config && res.summary.config.targetFriends) || []);
+        state.selectedGroups = new Set((res.summary && res.summary.config && res.summary.config.targetGroups) || []);
+      }
+      renderContacts();
+      if (res.summary && res.summary.recentHistory) renderSocialHistory(res.summary.recentHistory);
+    } catch (err) {
+      toast('读取好友/群聊失败：' + err.message);
+    }
+  }
+
+  async function loadPersona(forceSync) {
+    try {
+      var res = await api('/api/persona', 'GET');
+      renderPersona(res, forceSync);
+    } catch (err) {
+      toast('加载人设失败：' + err.message);
+    }
+  }
+
+  async function loadLexicon() {
+    try {
+      var q = document.getElementById('lex-search').value.trim();
+      var cat = document.getElementById('lex-filter-cat').value;
+      var res = await api('/api/lexicon?q=' + encodeURIComponent(q) + '&category=' + encodeURIComponent(cat), 'GET');
+      state.lexicon = res.items || [];
+      renderLexicon();
+    } catch (err) {
+      toast('加载词库失败：' + err.message);
     }
   }
 
@@ -1210,7 +1827,7 @@
 
   async function loadActivity() {
     try {
-      var res = await api('/api/activity?limit=80', 'GET');
+      var res = await api('/api/activity?limit=100', 'GET');
       state.activity = res.entries || [];
       renderActivity();
     } catch (err) {
@@ -1218,16 +1835,43 @@
     }
   }
 
-  // Tab switch
+  // ── Event Bindings ────────────────────────────────────────────────────────
   document.querySelectorAll('.nav-tab').forEach(function (btn) {
     btn.addEventListener('click', function () { window.setConsolePage(btn.dataset.page); });
   });
 
+  // Dirty-state listeners so polling never snaps back unsaved user edits
+  function bindDirtyFields(ids, section) {
+    ids.forEach(function (id) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('input', function () { setDirty(section, true); });
+      el.addEventListener('change', function () { setDirty(section, true); });
+    });
+  }
+  bindDirtyFields([
+    'roam-enabled', 'roam-window', 'roam-interval', 'roam-duration',
+    'roam-max-videos', 'roam-max-comments', 'roam-max-likes', 'roam-max-favorites', 'roam-max-shares',
+    'roam-allow-like', 'roam-allow-favorite', 'roam-allow-share', 'roam-allow-proactive-chat',
+    'roam-auto-lexicon', 'roam-use-memes', 'cfg-allow-comment', 'cfg-daily-limit', 'cfg-min-interval',
+    'roam-taste', 'roam-keywords', 'roam-skip',
+  ], 'home');
+  bindDirtyFields([
+    'soc-proactive-enabled', 'soc-allow-share', 'soc-allow-private', 'soc-allow-group',
+    'soc-daily-limit', 'soc-cooldown-min', 'soc-quiet-hours',
+  ], 'social');
+  bindDirtyFields([
+    'ps-name', 'ps-identity', 'ps-personality', 'ps-speaking', 'ps-catchphrases',
+    'ps-social-style', 'ps-interests', 'ps-dislikes', 'ps-rules', 'ps-auto-evolve',
+  ], 'persona');
+
   document.getElementById('btn-refresh').addEventListener('click', function () {
-    loadStatus();
+    loadStatus({ forceSyncForms: true });
+    if (state.page === 'social') loadContacts(false);
+    if (state.page === 'persona') { loadPersona(false); loadLexicon(); }
     if (state.page === 'harvested') loadHarvested();
     if (state.page === 'activity') loadActivity();
-    toast('已刷新');
+    toast('已刷新（未保存的编辑已为你保留）');
   });
 
   document.getElementById('btn-theme').addEventListener('click', function () {
@@ -1238,91 +1882,62 @@
     try { localStorage.setItem('agy-douyin-theme', cur); } catch (_) {}
   });
 
-  // dyonebot QR & bridge buttons
+  // Dyonebot controls
   document.getElementById('btn-qr-start').addEventListener('click', async function () {
     try {
       var res = await api('/api/dyonebot/qr/start', 'POST', {});
       if (res.status) renderDyonebot(res.status);
-      toast('正在生成二维码，稍等 3 秒即可扫码');
+      toast('正在生成二维码，稍等 3 秒');
       setTimeout(loadStatus, 2500);
       setTimeout(loadStatus, 5500);
-    } catch (err) {
-      toast(err.message);
-    }
+    } catch (err) { toast(err.message); }
   });
-
   document.getElementById('btn-qr-stop').addEventListener('click', async function () {
-    try {
-      var res = await api('/api/dyonebot/qr/stop', 'POST', {});
-      if (res.status) renderDyonebot(res.status);
-      toast('已取消扫码');
-    } catch (err) {
-      toast(err.message);
-    }
+    try { var r = await api('/api/dyonebot/qr/stop', 'POST', {}); if (r.status) renderDyonebot(r.status); toast('已取消扫码'); } catch (e) { toast(e.message); }
   });
-
   document.getElementById('btn-bridge-start').addEventListener('click', async function () {
-    try {
-      var res = await api('/api/dyonebot/bridge/start', 'POST', {});
-      if (res.status) renderDyonebot(res.status);
-      toast('全自动抖音聊天桥已启动');
-    } catch (err) {
-      toast(err.message);
-    }
+    try { var r = await api('/api/dyonebot/bridge/start', 'POST', {}); if (r.status) renderDyonebot(r.status); toast('全自动抖音聊天桥已启动'); } catch (e) { toast(e.message); }
   });
-
   document.getElementById('btn-bridge-stop').addEventListener('click', async function () {
-    try {
-      var res = await api('/api/dyonebot/bridge/stop', 'POST', {});
-      if (res.status) renderDyonebot(res.status);
-      toast('已停止聊天桥');
-    } catch (err) {
-      toast(err.message);
-    }
+    try { var r = await api('/api/dyonebot/bridge/stop', 'POST', {}); if (r.status) renderDyonebot(r.status); toast('已停止聊天桥'); } catch (e) { toast(e.message); }
   });
-
   document.getElementById('btn-copy-sec-cmd').addEventListener('click', async function () {
-    var cmd = (document.getElementById('dy-sec-cmd').textContent || '').trim();
+    try { await navigator.clipboard.writeText(document.getElementById('dy-sec-cmd').textContent.trim()); toast('已复制提取命令'); } catch (_) { toast('请手动复制蓝字命令'); }
+  });
+  document.getElementById('dyonebot-error').addEventListener('click', async function (ev) {
+    var btn = ev.target.closest('button[data-clear-risk-group]');
+    if (!btn) return;
+    var gid = btn.dataset.clearRiskGroup || '';
+    btn.disabled = true;
     try {
-      await navigator.clipboard.writeText(cmd);
-      toast('已复制提取命令，去抖音页面 F12 控制台粘贴回车即可');
-    } catch (_) {
-      toast('剪贴板受限，请直接点上面蓝字命令 Ctrl+C 复制');
+      await api('/api/dyonebot/risk-guard/clear', { method: 'POST', body: { groupId: gid } });
+      toast('已解除群聊 ' + gid + ' 的 7523 熔断');
+      await refreshAll();
+    } catch (e) {
+      toast('解除熔断失败：' + e.message, true);
+      btn.disabled = false;
     }
   });
-
   document.getElementById('dyonebot-senders').addEventListener('click', async function (ev) {
     var btn = ev.target.closest('button[data-copy-uid]');
     if (!btn) return;
-    try {
-      await navigator.clipboard.writeText(btn.dataset.copyUid || '');
-      toast('已复制好友 ID：' + btn.dataset.copyUid);
-    } catch (_) {
-      toast('剪贴板受限，请手动选中复制');
-    }
+    try { await navigator.clipboard.writeText(btn.dataset.copyUid || ''); toast('已复制 ID：' + btn.dataset.copyUid); } catch (_) { toast('剪贴板受限'); }
   });
-
   document.getElementById('btn-cookie-save').addEventListener('click', async function () {
-    var cookieInput = document.getElementById('dy-cookie-input');
-    var secInput = document.getElementById('dy-sec-input');
-    var rawCookie = (cookieInput && cookieInput.value || '').trim();
-    var rawSec = (secInput && secInput.value || '').trim();
-    if (!rawCookie && !rawSec) return toast('请粘贴 Cookie 或安全密钥 JSON');
+    var c = document.getElementById('dy-cookie-input').value.trim();
+    var s = document.getElementById('dy-sec-input').value.trim();
+    if (!c && !s) return toast('请粘贴 Cookie 或安全密钥 JSON');
     try {
-      var res = await api('/api/dyonebot/credentials', 'POST', { cookie: rawCookie, securityJson: rawSec });
-      if (cookieInput) cookieInput.value = '';
-      if (secInput) secInput.value = '';
+      var res = await api('/api/dyonebot/credentials', 'POST', { cookie: c, securityJson: s });
+      document.getElementById('dy-cookie-input').value = '';
+      document.getElementById('dy-sec-input').value = '';
       if (res.status) renderDyonebot(res.status);
       await loadStatus();
-      toast(res.canSendMessages
-        ? '收发凭据已全部就绪，聊天桥已重启！'
-        : 'Cookie 已保存（仍缺第 ② 步发信密钥，暂仅能收消息）');
-    } catch (err) {
-      toast(err.message);
-    }
+      toast(res.canSendMessages ? '收发凭据已就绪，聊天桥已重启！' : 'Cookie 已保存（仍缺第 ② 步发信密钥）');
+    } catch (err) { toast(err.message); }
   });
 
-  // Unified save button
+  // Home save & roam actions
   document.getElementById('btn-save-all').addEventListener('click', async function () {
     try {
       var payload = {
@@ -1337,114 +1952,296 @@
           durationMin: Number(document.getElementById('roam-duration').value),
           maxVideosPerRun: Number(document.getElementById('roam-max-videos').value),
           maxCommentsPerRun: Number(document.getElementById('roam-max-comments').value),
+          maxLikesPerRun: Number(document.getElementById('roam-max-likes').value),
+          maxFavoritesPerRun: Number(document.getElementById('roam-max-favorites').value),
+          maxSharesPerRun: Number(document.getElementById('roam-max-shares').value),
+          allowLike: document.getElementById('roam-allow-like').checked,
+          allowFavorite: document.getElementById('roam-allow-favorite').checked,
+          allowShare: document.getElementById('roam-allow-share').checked,
+          allowProactiveChat: document.getElementById('roam-allow-proactive-chat').checked,
+          autoCollectLexicon: document.getElementById('roam-auto-lexicon').checked,
           useMemes: document.getElementById('roam-use-memes').checked,
+          tasteProfile: document.getElementById('roam-taste').value.trim(),
           keywords: document.getElementById('roam-keywords').value.trim(),
           skipKeywords: document.getElementById('roam-skip').value.trim(),
         },
       };
       await api('/api/settings', 'POST', payload);
-      await loadStatus();
-      toast('设置已全部保存生效');
-    } catch (err) {
-      toast('保存失败：' + err.message);
-    }
+      setDirty('home', false);
+      await loadStatus({ forceSyncForms: true });
+      toast('首页放风与互动设置已全部保存');
+    } catch (err) { toast('保存失败：' + err.message); }
   });
 
   document.getElementById('btn-roam-start').addEventListener('click', async function () {
-    try {
-      var res = await api('/api/roam/start-now', 'POST', {});
-      await loadStatus();
-      toast(res.message || '猫猫已出发刷抖音');
-    } catch (err) {
-      await loadStatus();
-      toast(err.message);
-    }
+    try { var res = await api('/api/roam/start-now', 'POST', {}); await loadStatus(); toast(res.message || '猫猫已出发刷抖音'); } catch (e) { await loadStatus(); toast(e.message); }
   });
-
   document.getElementById('btn-roam-stop').addEventListener('click', async function () {
-    try {
-      await api('/api/roam/stop', 'POST', {});
-      await loadStatus();
-      toast('已叫停，正在收队');
-    } catch (err) {
-      toast(err.message);
-    }
+    try { await api('/api/roam/stop', 'POST', {}); await loadStatus(); toast('已叫停，正在收队'); } catch (e) { toast(e.message); }
   });
-
   document.getElementById('btn-resume-captcha').addEventListener('click', async function () {
+    try { await api('/api/roam/resume-captcha', 'POST', {}); await loadStatus(); toast('已恢复放风待命'); } catch (e) { toast(e.message); }
+  });
+
+  // Social events
+  document.getElementById('btn-reload-contacts').addEventListener('click', function () {
+    loadContacts();
+    toast('正在刷新好友与群聊列表');
+  });
+
+  document.getElementById('btn-save-social').addEventListener('click', async function () {
     try {
-      await api('/api/roam/resume-captcha', 'POST', {});
+      await api('/api/social/config', 'POST', {
+        proactiveEnabled: document.getElementById('soc-proactive-enabled').checked,
+        allowShareVideos: document.getElementById('soc-allow-share').checked,
+        allowPrivateProactive: document.getElementById('soc-allow-private').checked,
+        allowGroupProactive: document.getElementById('soc-allow-group').checked,
+        dailyProactiveLimit: Number(document.getElementById('soc-daily-limit').value),
+        cooldownMinutesPerTarget: Number(document.getElementById('soc-cooldown-min').value),
+        quietHours: document.getElementById('soc-quiet-hours').value.trim(),
+        targetFriends: Array.from(state.selectedFriends),
+        targetGroups: Array.from(state.selectedGroups),
+      });
+      setDirty('social', false);
+      await loadStatus({ forceSyncForms: true });
+      await loadContacts(true);
+      toast('主动社交策略与目标名单已保存');
+    } catch (err) { toast('保存失败：' + err.message); }
+  });
+
+  async function handleContactAreaClick(ev) {
+    var cbF = ev.target.closest('input[data-pick-friend]');
+    if (cbF) {
+      var uid = cbF.dataset.pickFriend;
+      if (cbF.checked) state.selectedFriends.add(uid); else state.selectedFriends.delete(uid);
+      setDirty('social', true);
+      return;
+    }
+    var cbG = ev.target.closest('input[data-pick-group]');
+    if (cbG) {
+      var gid = cbG.dataset.pickGroup;
+      if (cbG.checked) state.selectedGroups.add(gid); else state.selectedGroups.delete(gid);
+      setDirty('social', true);
+      return;
+    }
+    var fillBtn = ev.target.closest('button[data-fill-target]');
+    if (fillBtn) {
+      var parts = fillBtn.dataset.fillTarget.split(':');
+      document.getElementById('quick-target-type').value = parts[0];
+      document.getElementById('quick-target-id').value = parts.slice(1).join(':');
+      document.getElementById('quick-message').focus();
+      toast('已选中目标 ' + parts.slice(1).join(':'));
+      return;
+    }
+    var histBtn = ev.target.closest('button[data-view-hist]');
+    if (histBtn) {
+      var key = histBtn.dataset.viewHist;
+      if (state.openHistoryKey === key) {
+        state.openHistoryKey = '';
+        renderContacts();
+        return;
+      }
+      state.openHistoryKey = key;
+      renderContacts();
+      var segs = key.split(':');
+      try {
+        var res = await api('/api/social/history?type=' + encodeURIComponent(segs[0]) + '&id=' + encodeURIComponent(segs.slice(1).join(':')) + '&limit=15', 'GET');
+        state.historyCache[key] = res;
+        renderContacts();
+      } catch (err) {
+        toast('拉取聊天记录失败：' + err.message);
+      }
+    }
+  }
+  document.getElementById('friends-list').addEventListener('click', handleContactAreaClick);
+  document.getElementById('groups-list').addEventListener('click', handleContactAreaClick);
+
+  document.getElementById('btn-quick-send').addEventListener('click', async function () {
+    var targetType = document.getElementById('quick-target-type').value;
+    var targetId = document.getElementById('quick-target-id').value.trim();
+    var videoUrl = document.getElementById('quick-video-url').value.trim();
+    var msg = document.getElementById('quick-message').value.trim();
+    if (!targetId) return toast('请先选中或输入好友 ID / 群聊 ID');
+    if (!msg && !videoUrl) return toast('请输入要发送的内容或视频链接');
+    try {
+      if (videoUrl) {
+        await api('/api/social/share', 'POST', { targetType: targetType, targetId: targetId, videoUrl: videoUrl, commentary: msg });
+        toast('视频分享已发送！');
+      } else {
+        await api('/api/social/send', 'POST', { targetType: targetType, targetId: targetId, message: msg, reason: '控制台主动发送', bypassCooldown: true });
+        toast('主动消息已发送！');
+      }
+      document.getElementById('quick-message').value = '';
+      document.getElementById('quick-video-url').value = '';
       await loadStatus();
-      toast('已恢复放风待命');
-    } catch (err) {
-      toast(err.message);
+      await loadContacts();
+    } catch (err) { toast('发送失败：' + err.message); }
+  });
+
+  // Persona & Lexicon events
+  document.getElementById('btn-apply-preset').addEventListener('click', async function () {
+    var pid = document.getElementById('persona-preset-select').value;
+    try {
+      var res = await api('/api/persona/preset', 'POST', { presetId: pid });
+      setDirty('persona', false);
+      renderPersona(res, true);
+      await loadStatus();
+      toast('已套用人设预设');
+    } catch (err) { toast(err.message); }
+  });
+
+  document.getElementById('btn-save-persona').addEventListener('click', async function () {
+    try {
+      var res = await api('/api/persona', 'POST', {
+        name: document.getElementById('ps-name').value.trim(),
+        identity: document.getElementById('ps-identity').value.trim(),
+        personality: document.getElementById('ps-personality').value.trim(),
+        speakingStyle: document.getElementById('ps-speaking').value.trim(),
+        catchphrases: document.getElementById('ps-catchphrases').value.trim(),
+        socialStyle: document.getElementById('ps-social-style').value.trim(),
+        interests: document.getElementById('ps-interests').value.trim(),
+        dislikes: document.getElementById('ps-dislikes').value.trim(),
+        customRules: document.getElementById('ps-rules').value.trim(),
+        autoEvolve: document.getElementById('ps-auto-evolve').checked,
+      });
+      setDirty('persona', false);
+      renderPersona(res, true);
+      await loadStatus();
+      toast('自定义人设已保存生效');
+    } catch (err) { toast('保存人设失败：' + err.message); }
+  });
+
+  document.getElementById('btn-evolve-now').addEventListener('click', async function () {
+    try {
+      var res = await api('/api/persona/evolve', 'POST', { force: true });
+      if (res.overview) renderPersona(res.overview, !state.dirty.persona);
+      await loadLexicon();
+      await loadStatus();
+      toast(res.changed ? ('人设已迭代至 v' + res.version + '：' + res.summary) : (res.message || '暂无可吸收新词'));
+    } catch (err) { toast(err.message); }
+  });
+
+  document.getElementById('evolved-traits-list').addEventListener('click', async function (ev) {
+    var tBtn = ev.target.closest('button[data-trait-toggle]');
+    if (tBtn) {
+      try {
+        var res = await api('/api/persona/traits/' + encodeURIComponent(tBtn.dataset.traitToggle), 'PATCH', { enabled: tBtn.dataset.next === '1' });
+        renderPersona(res);
+        toast('已更新特征状态');
+      } catch (err) { toast(err.message); }
+      return;
+    }
+    var dBtn = ev.target.closest('button[data-trait-del]');
+    if (dBtn) {
+      try {
+        var res2 = await api('/api/persona/traits/' + encodeURIComponent(dBtn.dataset.traitDel), 'DELETE');
+        renderPersona(res2);
+        toast('已删除该条演进特征');
+      } catch (err) { toast(err.message); }
     }
   });
 
-  // Harvested & Activity actions
+  document.getElementById('btn-lex-add').addEventListener('click', async function () {
+    var term = document.getElementById('lex-add-term').value.trim();
+    if (!term) return toast('请输入词条内容');
+    try {
+      await api('/api/lexicon', 'POST', {
+        entries: [{
+          term: term,
+          category: document.getElementById('lex-add-cat').value,
+          meaning: document.getElementById('lex-add-meaning').value.trim(),
+          weight: 2,
+        }],
+        source: 'manual',
+      });
+      document.getElementById('lex-add-term').value = '';
+      document.getElementById('lex-add-meaning').value = '';
+      await loadLexicon();
+      await loadStatus();
+      toast('已收入词库：' + term);
+    } catch (err) { toast(err.message); }
+  });
+
+  var lexSearchTimer = null;
+  document.getElementById('lex-search').addEventListener('input', function () {
+    clearTimeout(lexSearchTimer);
+    lexSearchTimer = setTimeout(loadLexicon, 200);
+  });
+  document.getElementById('lex-filter-cat').addEventListener('change', loadLexicon);
+
+  document.getElementById('btn-clear-lexicon').addEventListener('click', async function () {
+    try { await api('/api/lexicon', 'DELETE'); await loadLexicon(); await loadStatus(); toast('词库已清空'); } catch (e) { toast(e.message); }
+  });
+
+  document.getElementById('lexicon-list').addEventListener('click', async function (ev) {
+    var aBtn = ev.target.closest('button[data-lex-adopt]');
+    if (aBtn) {
+      try {
+        var nextAdopted = aBtn.dataset.next === '1';
+        await api('/api/lexicon/' + encodeURIComponent(aBtn.dataset.lexAdopt), 'PATCH', { adopted: nextAdopted });
+        await loadLexicon();
+        await loadPersona();
+        await loadStatus();
+        toast(nextAdopted ? '已标记为吸收口癖' : '已取消吸收');
+      } catch (err) { toast(err.message); }
+      return;
+    }
+    var dBtn = ev.target.closest('button[data-lex-del]');
+    if (dBtn) {
+      try {
+        await api('/api/lexicon/' + encodeURIComponent(dBtn.dataset.lexDel), 'DELETE');
+        await loadLexicon();
+        await loadStatus();
+        toast('已删除词条');
+      } catch (err) { toast(err.message); }
+    }
+  });
+
+  // Harvested & Activity events
   var searchTimer = null;
   document.getElementById('harvest-search').addEventListener('input', function () {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(loadHarvested, 200);
   });
-
   document.getElementById('btn-copy-harvested').addEventListener('click', async function () {
-    if (!state.harvested || state.harvested.length === 0) return toast('语料库是空的');
-    var txt = state.harvested.slice(0, 20).map(function (it, idx) {
-      return (idx + 1) + '. [' + (it.likes || 0) + '赞] ' + it.text;
-    }).join('\n');
-    try {
-      await navigator.clipboard.writeText(txt);
-      toast('已复制前 ' + Math.min(20, state.harvested.length) + ' 条热评');
-    } catch (_) {
-      toast('剪贴板受限，请手动选中复制');
-    }
+    if (!state.harvested.length) return toast('语料库是空的');
+    var txt = state.harvested.slice(0, 20).map(function (it, idx) { return (idx + 1) + '. [' + (it.likes || 0) + '赞] ' + it.text; }).join('\n');
+    try { await navigator.clipboard.writeText(txt); toast('已复制前 ' + Math.min(20, state.harvested.length) + ' 条热评'); } catch (_) { toast('剪贴板受限'); }
   });
-
   document.getElementById('btn-clear-harvested').addEventListener('click', async function () {
-    try {
-      await api('/api/harvested', 'DELETE');
-      await loadHarvested();
-      toast('已清空语料库');
-    } catch (err) {
-      toast(err.message);
-    }
+    try { await api('/api/harvested', 'DELETE'); await loadHarvested(); toast('已清空语料库'); } catch (e) { toast(e.message); }
   });
-
   document.getElementById('harvested-list').addEventListener('click', async function (ev) {
     var btn = ev.target.closest('button[data-action]');
     if (!btn) return;
     if (btn.dataset.action === 'copy-one') {
+      try { await navigator.clipboard.writeText(btn.dataset.text || ''); toast('已复制'); } catch (_) { toast('剪贴板受限'); }
+    } else if (btn.dataset.action === 'to-lexicon') {
       try {
-        await navigator.clipboard.writeText(btn.dataset.text || '');
-        toast('已复制');
-      } catch (_) { toast('剪贴板受限'); }
+        var text = (btn.dataset.text || '').trim().slice(0, 40);
+        await api('/api/lexicon', 'POST', {
+          entries: [{ term: text, category: 'reaction', example: btn.dataset.text || '', weight: 2 }],
+          source: 'douyin_comment',
+          sourceTitle: btn.dataset.title || '',
+        });
+        await loadStatus();
+        toast('已提炼收进词库：' + text);
+      } catch (e) { toast(e.message); }
     } else if (btn.dataset.action === 'del-one') {
-      try {
-        await api('/api/harvested/' + encodeURIComponent(btn.dataset.id), 'DELETE');
-        await loadHarvested();
-        toast('已删除');
-      } catch (err) { toast(err.message); }
+      try { await api('/api/harvested/' + encodeURIComponent(btn.dataset.id), 'DELETE'); await loadHarvested(); toast('已删除'); } catch (e) { toast(e.message); }
     }
   });
-
   document.getElementById('btn-clear-activity').addEventListener('click', async function () {
-    try {
-      await api('/api/activity', 'DELETE');
-      await loadActivity();
-      toast('已清空日志');
-    } catch (err) {
-      toast(err.message);
-    }
+    try { await api('/api/activity', 'DELETE'); await loadActivity(); toast('已清空日志'); } catch (e) { toast(e.message); }
   });
 
-  // Boot + smart polling (faster while waiting for QR scan)
+  // Boot & polling
   loadStatus();
   setInterval(function () {
     if (document.hidden) return;
     loadStatus();
     if (state.page === 'activity') loadActivity();
-  }, 3000);
+  }, 4000);
 })();
 </script>
 </body>

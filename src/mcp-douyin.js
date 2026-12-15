@@ -112,7 +112,7 @@ function toToolResult(payload, isError = false) {
 export function createDouyinMcpServer() {
   const server = new McpServer({
     name: 'agy-douyin-console-douyin',
-    version: '1.0.0',
+    version: '1.2.0',
   });
 
   server.registerTool(
@@ -311,6 +311,189 @@ export function createDouyinMcpServer() {
     },
     async ({ query = '', limit = 30 } = {}) => {
       const r = await callBridge(`api/harvested?q=${encodeURIComponent(query)}&limit=${limit}`, 'GET');
+      return toToolResult(r.data, !r.ok);
+    },
+  );
+
+  // ── 新增：主动社交（读取好友/群聊、历史消息、主动搭话、分享好玩视频） ──────────
+  server.registerTool(
+    'dy_list_contacts',
+    {
+      title: '读取抖音好友列表与群聊列表',
+      description: '通过本地 dyonebot 聊天桥读取当前抖音账号的好友列表与群聊列表（含昵称、群人数、最近一条消息、控制台勾选的主动聊天白名单状态与单目标冷却倒计时）。',
+      inputSchema: z.object({}),
+    },
+    async () => {
+      const r = await callBridge('api/social/contacts', 'GET');
+      return toToolResult(r.data, !r.ok);
+    },
+  );
+
+  server.registerTool(
+    'dy_get_chat_history',
+    {
+      title: '读取好友或群聊最近聊天记录',
+      description: '读取指定抖音群聊或好友的最近消息上下文，帮助猫猫看清大家刚才在聊什么再自然搭话，绝不突兀刷屏。',
+      inputSchema: z.object({
+        targetType: z.enum(['private', 'group']).describe('对象类型：private（好友私聊）或 group（群聊）'),
+        targetId: z.string().min(1).describe('好友 userId 或群聊 groupId（从 dy_list_contacts 获取）'),
+        limit: z.number().int().min(1).max(50).optional().describe('拉取最近消息条数（默认 15）'),
+      }),
+    },
+    async ({ targetType, targetId, limit = 15 }) => {
+      const r = await callBridge(
+        `api/social/history?type=${encodeURIComponent(targetType)}&id=${encodeURIComponent(targetId)}&limit=${limit}`,
+        'GET',
+      );
+      return toToolResult(r.data, !r.ok);
+    },
+  );
+
+  server.registerTool(
+    'dy_proactive_chat',
+    {
+      title: '主动找抖音好友或群聊说话',
+      description: '以当前生效人设主动向抖音好友或群聊发一条自然聊天消息。强制校验控制台主动社交开关、勿扰时段、白名单目标、每日主动配额、单目标冷却时间与敏感信息审计。',
+      inputSchema: z.object({
+        targetType: z.enum(['private', 'group']).describe('对象类型：private（好友）或 group（群聊）'),
+        targetId: z.string().min(1).describe('好友 userId 或群聊 groupId'),
+        targetName: z.string().optional().describe('可选好友昵称或群名（便于日志可读）'),
+        message: z.string().min(1).max(800).describe('要发送的自然聊天内容（绝不发 AI 客服问候）'),
+        reason: z.string().optional().describe('主动找对方说话的由头（用于记录活动日志）'),
+      }),
+    },
+    async ({ targetType, targetId, targetName = '', message, reason = '' }) => {
+      const r = await callBridge('api/social/send', 'POST', {
+        targetType,
+        targetId,
+        targetName,
+        message,
+        reason,
+      });
+      return toToolResult(r.data, !r.ok);
+    },
+  );
+
+  server.registerTool(
+    'dy_share_video',
+    {
+      title: '遇到好玩视频主动分享给好友或群聊',
+      description: '刷到特别好笑、萌宠或抽象的抖音视频时，附上一句猫猫自己的自然安利/吐槽短句与视频链接，通过 dyonebot 主动分享给指定好友/群聊（或设置 autoPickTarget=true 自动挑选冷却就绪的目标）。',
+      inputSchema: z.object({
+        videoUrl: z.string().optional().describe('视频链接 URL'),
+        videoTitle: z.string().optional().describe('视频标题或内容摘要'),
+        author: z.string().optional().describe('视频作者昵称'),
+        commentary: z.string().max(400).optional().describe('附带给好友/群聊的安利或吐槽短句'),
+        targetType: z.enum(['private', 'group']).optional().describe('目标类型：private 或 group（autoPickTarget=true 时可省略）'),
+        targetId: z.string().optional().describe('好友 userId 或群聊 groupId（autoPickTarget=true 时可省略）'),
+        targetName: z.string().optional().describe('好友昵称或群名'),
+        autoPickTarget: z.boolean().optional().describe('未指定 targetId 时是否自动挑选一个冷却就绪的好友或群聊（默认 false）'),
+      }),
+    },
+    async ({ videoUrl = '', videoTitle = '', author = '', commentary = '', targetType = '', targetId = '', targetName = '', autoPickTarget = false }) => {
+      const r = await callBridge('api/social/share', 'POST', {
+        videoUrl,
+        videoTitle,
+        author,
+        commentary,
+        targetType,
+        targetId,
+        targetName,
+        autoPickTarget,
+      });
+      return toToolResult(r.data, !r.ok);
+    },
+  );
+
+  // ── 新增：刷视频挑食与点赞/收藏/评论记录 ──────────────────────────────────
+  server.registerTool(
+    'dy_record_interaction',
+    {
+      title: '记录抖音刷视频互动（划走/点赞/收藏/评论/分享）',
+      description: '在 Antigravity 内置浏览器刷抖音时，向控制台回报本条视频的处理结果：不好笑划走 (skip)、点赞 (like)、收藏 (favorite)、评论 (comment) 或分享 (share)，同步更新放风进度、评论配额与实时动态。',
+      inputSchema: z.object({
+        action: z.enum(['view', 'skip', 'like', 'favorite', 'comment', 'share']).describe('动作类型'),
+        videoUrl: z.string().optional().describe('视频 URL'),
+        videoTitle: z.string().optional().describe('视频标题/文案摘要'),
+        author: z.string().optional().describe('视频作者'),
+        note: z.string().optional().describe('原因或简短评价（如“广告直接划走”、“小猫太抽象了点赞收藏”）'),
+        commentText: z.string().optional().describe('如 action=comment，可记录发表的评论文本'),
+      }),
+    },
+    async ({ action, videoUrl = '', videoTitle = '', author = '', note = '', commentText = '' }) => {
+      const r = await callBridge('api/roam/interaction', 'POST', {
+        action,
+        videoUrl,
+        videoTitle,
+        author,
+        note,
+        commentText,
+      });
+      return toToolResult(r.data, !r.ok);
+    },
+  );
+
+  // ── 新增：自定义人设读取、主动词库收集、自我迭代人设 ──────────────────────
+  server.registerTool(
+    'dy_get_persona',
+    {
+      title: '读取当前人设、自我迭代特征与热门词库',
+      description: '获取主人在控制台设定的自定义人设、已自我迭代沉淀的表达习惯、收集的热门梗词库以及编译好的可直接遵循的人设提示词。',
+      inputSchema: z.object({}),
+    },
+    async () => {
+      const r = await callBridge('api/persona', 'GET');
+      return toToolResult(r.data, !r.ok);
+    },
+  );
+
+  server.registerTool(
+    'dy_collect_lexicon',
+    {
+      title: '主动爬取收集抖音热词与梗句式进词库',
+      description: '把刷视频、看热评或聊天时发现的新鲜梗词、反应短句、萌宠词、抽象表达写入持久化词库（自动去重并累加出现热度），供后续评论、聊天与人设自我迭代使用。',
+      inputSchema: z.object({
+        entries: z.array(z.object({
+          term: z.string().min(2).max(40).describe('词条或精短句式（2~40字）'),
+          category: z.enum(['slang', 'reaction', 'meme_pattern', 'pet', 'abstract', 'social']).optional().describe('分类'),
+          meaning: z.string().max(160).optional().describe('用法/释义'),
+          example: z.string().max(200).optional().describe('来自视频或热评的原句例句'),
+          tags: z.array(z.string()).optional().describe('标签'),
+          weight: z.number().int().min(1).max(10).optional().describe('初始热度权重 1~10'),
+        })).min(1).max(30).describe('要收集入库的词条列表'),
+        source: z.string().optional().describe('来源标识（如 douyin_comment / douyin_video / chat）'),
+        sourceTitle: z.string().optional().describe('来源视频标题或群聊名'),
+      }),
+    },
+    async ({ entries, source = 'douyin_crawl', sourceTitle = '' }) => {
+      const r = await callBridge('api/lexicon', 'POST', { entries, source, sourceTitle });
+      return toToolResult(r.data, !r.ok);
+    },
+  );
+
+  server.registerTool(
+    'dy_evolve_persona',
+    {
+      title: '根据收集的词库与见闻自我迭代人设',
+      description: '在开启 autoEvolve 时，将高频热词吸收进常用口癖、沉淀 1~2 条新的性格/表达微调特征并记录演进版本日志（主人随时可在控制台审核、开关或回滚）。',
+      inputSchema: z.object({
+        summary: z.string().max(240).optional().describe('本次自我迭代一句话摘要'),
+        newTraits: z.array(z.object({
+          trait: z.string().min(2).max(160).describe('新沉淀的表达习惯或兴趣微调'),
+          reason: z.string().max(160).optional().describe('为什么产生这个微调'),
+          evidence: z.string().max(160).optional().describe('触发该迭代的热评或视频例证'),
+        })).max(5).optional().describe('新增的自我迭代特征列表'),
+        adoptTerms: z.array(z.string()).max(8).optional().describe('要吸收进常用口癖的词库热词（留空则自动挑选高权重未吸收词条）'),
+        dropTerms: z.array(z.string()).max(8).optional().describe('可选淘汰的过时口癖'),
+      }),
+    },
+    async ({ summary = '', newTraits = [], adoptTerms = [], dropTerms = [] }) => {
+      const r = await callBridge('api/persona/evolve', 'POST', {
+        summary,
+        newTraits,
+        adoptTerms,
+        dropTerms,
+      });
       return toToolResult(r.data, !r.ok);
     },
   );

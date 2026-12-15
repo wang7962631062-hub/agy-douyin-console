@@ -297,7 +297,7 @@ export function createConsoleMcpServer() {
 
   const server = new McpServer({
     name: 'agy-douyin-console-app',
-    version: '1.0.0',
+    version: '1.2.0',
     ...(logoIcons ? { icons: logoIcons } : {}),
   });
 
@@ -352,9 +352,9 @@ export function createConsoleMcpServer() {
     'open_douyin_console',
     {
       title: 'AGY抖音猫猫控制台',
-      description: '在客户端打开 AGY抖音猫猫控制台（启动持久化抖音可见浏览器、管理公开发评安全开关与限额、审核草稿队列、查看采集的热评语料与实时动态日志）。',
+      description: '在客户端打开 AGY抖音猫猫控制台（管理抖音聊天桥、主动找好友和群聊说话、刷抖音挑食与点赞收藏评论分享、自定义人设、词库爬取与自我迭代、热评语料库与实时动态日志）。',
       inputSchema: z.object({
-        page: z.string().optional().describe('可选初始页签：overview / safety / drafts / harvested / activity'),
+        page: z.string().optional().describe('可选初始页签：home / social / persona / harvested / activity（兼容 overview / safety / drafts）'),
       }),
       _meta: {
         ui: {
@@ -370,9 +370,10 @@ export function createConsoleMcpServer() {
       },
     },
     async ({ page } = {}) => {
-      const resolvedPage = ['overview', 'safety', 'drafts', 'harvested', 'activity'].includes(String(page || '').trim())
+      const validPages = ['home', 'overview', 'safety', 'drafts', 'social', 'persona', 'harvested', 'activity'];
+      const resolvedPage = validPages.includes(String(page || '').trim())
         ? String(page).trim()
-        : 'overview';
+        : 'home';
       const stRes = await forwardToLocalBridge({ reqPath: 'api/status', method: 'GET' });
       const st = stRes.json || {};
       const summary = {
@@ -383,6 +384,10 @@ export function createConsoleMcpServer() {
         captchaRequired: Boolean(st.browser?.captchaRequired),
         allowPublicComment: Boolean(st.config?.allowPublicComment),
         approvalMode: st.config?.approvalMode || 'draft_approval',
+        proactiveSocialEnabled: Boolean(st.social?.config?.proactiveEnabled),
+        personaName: st.persona?.persona?.name || '哈基米猫猫',
+        personaVersion: Number(st.persona?.persona?.version || 1),
+        lexiconCount: Number(st.counts?.lexicon || 0),
         pendingDrafts: Number(st.counts?.pendingDrafts || 0),
         quotaUsed: Number(st.quota?.used || 0),
         quotaLimit: Number(st.quota?.limit ?? 5),
@@ -391,7 +396,7 @@ export function createConsoleMcpServer() {
         content: [
           {
             type: 'text',
-            text: `已打开 AGY抖音猫猫控制台（浏览器: ${summary.browserOpen ? '已开启' : '未启动'}，登录态: ${summary.loggedIn ? '已登录' : '待扫码'}，公开发评总开关: ${summary.allowPublicComment ? '开' : '关'}，模式: ${summary.approvalMode}，待审草稿: ${summary.pendingDrafts} 条，今日配额: ${summary.quotaUsed}/${summary.quotaLimit}）。`,
+            text: `已打开 AGY抖音猫猫控制台（人设: ${summary.personaName} v${summary.personaVersion}，词库: ${summary.lexiconCount} 条，主动社交: ${summary.proactiveSocialEnabled ? '开' : '关'}，公开发评: ${summary.allowPublicComment ? '开' : '关'}，今日评论配额: ${summary.quotaUsed}/${summary.quotaLimit}）。`,
           },
         ],
         structuredContent: summary,

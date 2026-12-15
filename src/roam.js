@@ -24,8 +24,17 @@ export const DEFAULT_ROAM_CONFIG = Object.freeze({
   maxVideosPerRun: 12,
   maxCommentsPerRun: 4,
   useMemes: true,
-  keywords: [],
-  skipKeywords: ['直播', '带货', '小黄车', '广告'],
+  allowLike: true,
+  allowFavorite: true,
+  allowShare: true,
+  allowProactiveChat: true,
+  autoCollectLexicon: true,
+  maxLikesPerRun: 8,
+  maxFavoritesPerRun: 4,
+  maxSharesPerRun: 2,
+  tasteProfile: '只看真好笑、萌宠、搞笑抽象、整活反转类视频；不好笑、无聊、鸡汤、摆拍、带货直播直接秒划掉不看',
+  keywords: ['萌宠', '搞笑', '抽象', '猫猫'],
+  skipKeywords: ['直播', '带货', '小黄车', '广告', '卖课', '鸡汤'],
   model: 'flash',
 });
 
@@ -61,6 +70,15 @@ export function normalizeRoamConfig(raw = {}) {
     maxVideosPerRun: clampInt(src.maxVideosPerRun, DEFAULT_ROAM_CONFIG.maxVideosPerRun, 1, 60),
     maxCommentsPerRun: clampInt(src.maxCommentsPerRun, DEFAULT_ROAM_CONFIG.maxCommentsPerRun, 0, 30),
     useMemes: src.useMemes !== false,
+    allowLike: src.allowLike !== false,
+    allowFavorite: src.allowFavorite !== false,
+    allowShare: src.allowShare !== false,
+    allowProactiveChat: src.allowProactiveChat !== false,
+    autoCollectLexicon: src.autoCollectLexicon !== false,
+    maxLikesPerRun: clampInt(src.maxLikesPerRun, DEFAULT_ROAM_CONFIG.maxLikesPerRun, 0, 50),
+    maxFavoritesPerRun: clampInt(src.maxFavoritesPerRun, DEFAULT_ROAM_CONFIG.maxFavoritesPerRun, 0, 30),
+    maxSharesPerRun: clampInt(src.maxSharesPerRun, DEFAULT_ROAM_CONFIG.maxSharesPerRun, 0, 10),
+    tasteProfile: String(src.tasteProfile ?? DEFAULT_ROAM_CONFIG.tasteProfile).trim().slice(0, 300) || DEFAULT_ROAM_CONFIG.tasteProfile,
     keywords: parseTagList(src.keywords, DEFAULT_ROAM_CONFIG.keywords),
     skipKeywords: parseTagList(src.skipKeywords, DEFAULT_ROAM_CONFIG.skipKeywords),
     model: validModels.has(modelRaw) ? modelRaw : DEFAULT_ROAM_CONFIG.model,
@@ -84,35 +102,68 @@ export function isTimeInWindow(windowStr, dateObj = new Date()) {
   return curMin >= startMin || curMin <= endMin;
 }
 
-export function buildRoamPrompt(run, cfg) {
+export function buildRoamPrompt(run, cfg, { personaPrompt = '', socialSummary = null } = {}) {
   const roam = normalizeRoamConfig(cfg?.roam);
   const kwNote = roam.keywords.length > 0
     ? `兴趣关键词（可顺手搜 1 个或直接逛推荐流）：${roam.keywords.join('、')}`
     : '默认直接逛抖音推荐流 / 精选页即可';
   const skipNote = roam.skipKeywords.length > 0
-    ? `遇到以下类型直接划走跳过：${roam.skipKeywords.join('、')}`
-    : '遇到无聊广告或直播直接跳过';
+    ? `遇到以下无聊/营销类型直接秒划掉不看：${roam.skipKeywords.join('、')}`
+    : '遇到不好笑、无聊广告或直播直接划走跳过';
   const memeRule = roam.useMemes
-    ? '图文双修：遇到画面感极强、纯文字反而啰嗦的视频时，可用 image-generator 现搓一张无字、写实抽象、死扣视频具体元素的梗图保存到 ~/.gemini/agy-douyin-console/memes/ 后，通过 dy_post_comment(imagePath=...) 发纯图评或配极短一句。'
+    ? '图文双修：遇到画面感极强、纯文字反而啰嗦的视频时，可用 image-generator 现搓一张无字、写实抽象、死扣视频具体元素的梗图，先暂存到本对话 <Artifact Directory Path>/browser_sandbox/uploads/<filename> 并交由内置 browser 子 Agent 上传发纯图评或配极短一句。'
     : '本趟以精短文字评论为主。';
 
-  return [
+  const interactCaps = [
+    roam.allowLike ? `点赞（最多 ${roam.maxLikesPerRun} 条）` : '不点赞',
+    roam.allowFavorite ? `收藏（最多 ${roam.maxFavoritesPerRun} 条）` : '不收藏',
+    cfg?.allowPublicComment ? `评论（最多 ${run.maxComments} 条，间隔 >= ${cfg.minIntervalSec} 秒）` : '仅看不发公开评论',
+    roam.allowShare ? `分享给好友/群聊（最多 ${roam.maxSharesPerRun} 条）` : '不主动分享',
+  ].join(' / ');
+
+  const socialEnabled = Boolean(socialSummary?.config?.proactiveEnabled);
+  const shareEnabled = Boolean(socialSummary?.config?.allowShareVideos && roam.allowShare);
+
+  const lines = [
     `【抖音猫猫自动放风任务 · runId=${run.runId} · 严格仅限 Antigravity 内置浏览器】`,
-    `⚠️ 最高禁令：严禁启动任何外置浏览器（绝不可调用 dy_launch_browser，也绝不可用命令行/脚本打开 Edge 或 Chrome）。一切抖音浏览、看热评、发文字评论、发图片表情包，一律只通过 Antigravity 内置的 browser 子 Agent（Model="flash"）完成！`,
+    `⚠️ 最高禁令：严禁启动任何外置浏览器（绝不可调用 dy_launch_browser，也绝不可用命令行/脚本打开 Edge 或 Chrome）。一切抖音浏览、划视频、点赞、收藏、看热评、发文字或梗图评论，一律只通过 Antigravity 内置的 browser 子 Agent（Model="flash"）完成！`,
     `请先读取说人话技能（如已安装 ~/.gemini/config/plugins/gemini-cat-persona/skills/shuo-ren-hua/SKILL.md 或工作区内的 shuo-ren-hua 技能），严格遵循「同题换维跟团」「冷启动零预告」「吞掉最后20%」，绝不写 AI 客服腔、破折号、弯引号或评委腔。`,
-    `本趟预算：最多逛 ${run.durationMin} 分钟（截止时间 ${run.deadlineAt}）、最多刷 ${run.maxVideos} 条视频、最多发表 ${run.maxComments} 条评论（两条评论之间至少间隔 ${cfg.minIntervalSec} 秒，并非每个视频都要回，只挑真有梗、热评母题明确的视频出手，没感觉直接划下一条）。`,
+  ];
+
+  if (personaPrompt) {
+    lines.push('', personaPrompt, '');
+  }
+
+  lines.push(
+    `本趟预算：最多逛 ${run.durationMin} 分钟（截止时间 ${run.deadlineAt}）、最多刷 ${run.maxVideos} 条视频。`,
+    `本趟互动权限：${interactCaps}。`,
+    `挑食品味准则：${roam.tasteProfile}`,
     kwNote,
     skipNote,
-    memeRule.replace('通过 dy_post_comment(imagePath=...) 发纯图评', '先将生成的梗图暂存到本对话 <Artifact Directory Path>/browser_sandbox/uploads/<filename> 并交由内置 browser 子 Agent 上传发纯图评'),
+    memeRule,
     `执行步骤：`,
-    `1. 立即调用 invoke_subagent(TypeName="browser", Model="flash", Role="Douyin Roam Browser", Prompt=...) 在 Antigravity 内置浏览器中打开 https://www.douyin.com/?recommend=1 （或 https://www.douyin.com/jingxuan ）。`,
-    `2. 若内置浏览器出现登录二维码或滑块/旋转验证码，绝不绕过或破解，立刻停止浏览并汇报需要主人手动在内置浏览器窗格中处理。`,
-    `3. 若已登录且无验证码，在内置浏览器中逐条看视频与热评：跳过无聊/广告/直播视频，只挑最有梗的几条（不超过 ${run.maxComments} 条）直接在内置浏览器评论框里发表高质量评论（图文双修、间隔 >= ${cfg.minIntervalSec} 秒）。`,
-    `4. 每次浏览间隙可调用 dy_status 核对主人是否在控制台点了叫停；一旦时间到达 ${run.deadlineAt}、刷满 ${run.maxVideos} 条、发满 ${run.maxComments} 条或主人叫停，立刻停止并总结本趟见闻（若工具列表有 dy_roam_finish 则顺手调用收队）。`,
-  ].join('\n');
+    `1. 可先调用 dy_get_persona 确认最新人设与词库；若需社交可调用 dy_list_contacts 查看有哪些好友和群聊在线且冷却就绪。`,
+    `2. 立即调用 invoke_subagent(TypeName="browser", Model="flash", Role="Douyin Roam Browser", Prompt=...) 在 Antigravity 内置浏览器中打开 https://www.douyin.com/?recommend=1 （或 https://www.douyin.com/jingxuan ）。`,
+    `3. 若内置浏览器出现登录二维码或滑块/旋转验证码，绝不绕过或破解，立刻停止浏览并调用 dy_roam_finish(stopReason="captcha") 汇报等待主人手动处理。`,
+    `4. 逐条刷视频并严格挑食：`,
+    `   - 不好笑、无聊、鸡汤、带货、广告：直接按方向键下/滚轮秒划走，不浪费时间（可顺手调用 dy_record_interaction(action="skip") 记录）。`,
+    `   - 遇到好玩的萌宠、搞笑、抽象、整活视频：按自己真实兴趣决定点赞、收藏或评论（在内置浏览器中点击点赞/收藏图标或评论框发布），并调用 dy_record_interaction 记录对应动作。`,
+    roam.autoCollectLexicon
+      ? `5. 主动爬取收集词库：看到热评区里新鲜好笑的梗词、反应短句、抽象表达，顺手调用 dy_collect_lexicon 收入词库；本趟结束前若攒到有意思的新表达，可调用 dy_evolve_persona 轻量自我迭代一条新习惯。`
+      : `5. 本趟无需自动采集词库。`,
+    shareEnabled
+      ? `6. 好玩视频主动分享：刷到特别爆笑或萌翻的视频，记下视频链接与标题，调用 dy_share_video（可传 autoPickTarget=true 或指定熟悉好友/群聊）附一句自然吐槽分享出去（最多 ${roam.maxSharesPerRun} 条）。`
+      : `6. 本趟关闭自动分享视频。`,
+    (socialEnabled && roam.allowProactiveChat)
+      ? `7. 主动找好友/群聊说话：放风间隙可以调用 dy_get_chat_history 看看好友或群聊最近聊了啥，挑 1 个冷却就绪且有话可接的对象，调用 dy_proactive_chat 像真朋友一样自然搭一句话（绝不群发早安晚安）。`
+      : `7. 主动找好友/群聊搭话当前未开启或不在本趟计划内。`,
+    `8. 一旦时间到达 ${run.deadlineAt}、刷满 ${run.maxVideos} 条或主人叫停，立刻调用 dy_roam_finish 收队并简短汇报本趟见闻。`,
+  );
+
+  return lines.join('\n');
 }
 
-export function createRoamManager({ stateDir, store, browser }) {
+export function createRoamManager({ stateDir, store, browser, persona = null, social = null }) {
   const roamFile = path.join(stateDir, 'roam-state.json');
 
   function isLsWakeReady() {
@@ -256,9 +307,17 @@ export function createRoamManager({ stateDir, store, browser }) {
       durationMin: roam.durationMin,
       maxVideos: roam.maxVideosPerRun,
       maxComments: roam.maxCommentsPerRun,
+      maxLikes: roam.maxLikesPerRun,
+      maxFavorites: roam.maxFavoritesPerRun,
+      maxShares: roam.maxSharesPerRun,
       useMemes: roam.useMemes,
       videosSeen: 0,
+      videosSkipped: 0,
+      likesDone: 0,
+      favoritesDone: 0,
       commentsPosted: 0,
+      sharesDone: 0,
+      lexiconAdded: 0,
       stopRequested: false,
       triggerSource,
       conversationId: String(conversationId || ''),
@@ -363,14 +422,27 @@ export function createRoamManager({ stateDir, store, browser }) {
     return st;
   }
 
-  function recordProgress({ incrementVideos = 0, incrementComments = 0 } = {}) {
+  function recordProgress({
+    incrementVideos = 0,
+    incrementSkipped = 0,
+    incrementLikes = 0,
+    incrementFavorites = 0,
+    incrementComments = 0,
+    incrementShares = 0,
+    incrementLexicon = 0,
+  } = {}) {
     const st = readStateRaw();
     const run = st.currentRun;
     if (!run) {
       return { active: false, shouldStop: false, reason: '' };
     }
     if (incrementVideos > 0) run.videosSeen = (run.videosSeen || 0) + incrementVideos;
+    if (incrementSkipped > 0) run.videosSkipped = (run.videosSkipped || 0) + incrementSkipped;
+    if (incrementLikes > 0) run.likesDone = (run.likesDone || 0) + incrementLikes;
+    if (incrementFavorites > 0) run.favoritesDone = (run.favoritesDone || 0) + incrementFavorites;
     if (incrementComments > 0) run.commentsPosted = (run.commentsPosted || 0) + incrementComments;
+    if (incrementShares > 0) run.sharesDone = (run.sharesDone || 0) + incrementShares;
+    if (incrementLexicon > 0) run.lexiconAdded = (run.lexiconAdded || 0) + incrementLexicon;
     saveState(st);
 
     const remainingSec = Math.max(0, Math.round((Date.parse(run.deadlineAt) - Date.now()) / 1000));
@@ -405,7 +477,10 @@ export function createRoamManager({ stateDir, store, browser }) {
       return { ok: false, skipped: true, reason: 'no_ls_env' };
     }
     const roam = normalizeRoamConfig(cfg.roam);
-    const promptText = buildRoamPrompt(run, cfg);
+    const promptText = buildRoamPrompt(run, cfg, {
+      personaPrompt: persona?.compilePersonaPrompt?.() || '',
+      socialSummary: social?.getSocialSummary?.() || null,
+    });
     const res = await fetch(`http://${lsAddr}/product.v1.ConversationService/CreateConversation`, {
       method: 'POST',
       headers: {

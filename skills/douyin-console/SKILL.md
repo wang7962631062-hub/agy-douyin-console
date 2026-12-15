@@ -1,12 +1,12 @@
 ---
 name: douyin-console
-description: 打开和管理 AGY抖音猫猫控制台（合规持久化可见浏览器桥接、抖音视频与热评读取、热评语料采集、评论草稿审批队列与限额保护）。当用户提到打开抖音控制台、看抖音、刷抖音、采集抖音热评、给抖音视频起草或发表评论时激活此技能。
+description: 打开和管理 AGY抖音猫猫控制台（主动读取抖音好友/群聊并搭话、内置浏览器挑食刷抖音点赞收藏评论、好玩视频主动分享给好友/群聊、主动爬取收集词库与人设自我迭代、自定义人设）。当用户提到打开抖音控制台、看抖音、刷抖音、找抖音好友群聊说话、分享好玩视频、收集词库或调整抖音猫猫人设时激活此技能。
 ---
 
 # AGY抖音猫猫控制台使用指南
 
 > [!CAUTION]
-> **最高禁令（不可违背）**：严禁启动用户本机的任何外置浏览器（禁止调用 `dy_launch_browser`，禁止打开 Edge / Chrome / 系统默认浏览器）。所有抖音刷视频、看热评、发文字评论、发图片表情包操作，**一律必须通过 Antigravity 内置 `browser` 子 Agent（`Model="flash"`）完成**！
+> **最高禁令（不可违背）**：严禁启动用户本机的任何外置浏览器（禁止调用 `dy_launch_browser`，禁止打开 Edge / Chrome / 系统默认浏览器）。所有抖音刷视频、划走、点赞、收藏、看热评、发文字评论、发图片表情包操作，**一律必须通过 Antigravity 内置 `browser` 子 Agent（`Model="flash"`）完成**！
 
 - **零逆向、零绕过**：绝不伪造签名参数，绝不尝试破解或绕过任何滑块/旋转验证码。
 - **遇到验证码立即停手**：内置浏览器检测到登录二维码或验证弹窗时立即停止并汇报，由用户在 Antigravity 内置浏览器窗格中手动完成。
@@ -14,24 +14,34 @@ description: 打开和管理 AGY抖音猫猫控制台（合规持久化可见浏
 ## 1. 打开控制台面板
 
 - **左侧主栏 / 右侧面板**：启用插件后，在 Antigravity 左侧栏或右侧面板 `+` 菜单中点击 **「AGY抖音猫猫控制台」**。
-- **对话内唤起**：调用 `agy-douyin-console_console` MCP 服务的 `open_douyin_console` 工具（可传 `page`: `overview` / `safety` / `drafts` / `harvested` / `activity`）。
+- **对话内唤起**：调用 `agy-douyin-console_console` MCP 服务的 `open_douyin_console` 工具（可传 `page`: `home` / `social` / `persona` / `harvested` / `activity`）。
 - **Sidecar 链接**：`[AGY抖音猫猫控制台](sidecar://agy-douyin-console/douyin_studio/)`。
 
 ## 2. 抖音操作工具 (`agy-douyin-console_douyin`)
 
-- `dy_status`：查看浏览器连接状态、登录态、验证码告警、安全闸门配置、今日配额与草稿队列统计。
-- `dy_launch_browser`：启动或聚焦持久化可见抖音浏览器窗口（可指定初始抖音 URL）。
-- `dy_read_current_video`：读取当前视频的标题、作者、URL、互动数据和可见热评，默认可将有价值的热评采集到 `~/.gemini/agy-douyin-console/state/harvested.json`。
-- `dy_next_video`：在推荐流中切换到下一条视频并返回新视频摘要。
-- `dy_search_videos`：在可见浏览器中搜索抖音视频并返回结果列表。
-- `dy_draft_comment`：向控制台草稿审批队列提交评论草稿（支持 `commentText` 与可选 `imagePath` 图片表情包）。
-- `dy_post_comment`：发表评论（支持纯文字、纯无字梗图/表情包 `imagePath` 或图文组合）；强制校验 `allowPublicComment` 总开关、`approvalMode`、每日配额 `dailyCommentLimit`、冷却间隔 `minIntervalSec`、敏感信息过滤以及验证码状态。
-- `dy_list_drafts` / `dy_list_harvested`：查询草稿箱与已采集的高赞热评语料库。
+### 基础状态与放风调度
+- `dy_status`：查看聊天桥、安全闸门、放风预算、主动社交配额、当前人设版本与词库数量。
+- `dy_roam_check` / `dy_roam_finish`：领取一趟带有人设提示词、挑食标准与点赞/收藏/评论/分享预算的放风任务，以及结束收队。
+- `dy_record_interaction`：记录内置浏览器里的每一次互动（`skip` 划走无聊视频 / `like` 点赞 / `favorite` 收藏 / `comment` 评论 / `share` 分享），同步更新控制台统计与动态日志。
 
-## 3. 安全与互动策略
+### 主动社交与视频分享（经本地 `dyonebot` OneBot v11 HTTP API）
+- `dy_list_contacts`：读取抖音好友列表与群聊列表（含昵称、群人数、最近一条消息、控制台勾选目标与单目标冷却状态）。
+- `dy_get_chat_history`：读取指定群聊或好友的最近消息上下文，看清大家刚才聊了什么再自然搭话。
+- `dy_proactive_chat`：以当前生效人设主动找好友或群聊说话（受主动社交总开关、勿扰时段、白名单目标、每日主动上限、单目标冷却与敏感词审计保护）。
+- `dy_share_video`：遇到特别好笑/萌宠/抽象的视频时，附一句猫猫自己的安利吐槽语和视频链接主动分享给好友或群聊（支持 `autoPickTarget: true` 自动挑选冷却就绪的熟人）。
 
-- **克制挑食、宁缺毋滥**：刷抖音时**不要逢视频必回**，只挑热评区有明确母题、自己真有绝妙切口或贴题梗图的视频出手，没感觉直接划下一条。
-- **图文双修（联动 `shuo-ren-hua`）**：
-  - 适合一句话定性的场景，用「同题换维跟团」写短句；
-  - 画面感极强、一句话反而啰嗦的场景，直接用 `image-generator` 现搓一张**无字、写实抽象、死扣视频具体元素**的纯梗图（保存到 `~/.gemini/agy-douyin-console/memes/`），通过 `imagePath` 发纯图评或配 4–8 字短句。
-- 验证码仍保持严格红线：任何滑块/旋转验证绝不绕过，立即暂停提醒主人手动处理。
+### 自定义人设、词库爬取与自我迭代
+- `dy_get_persona`：读取主人在控制台设定的自定义人设、已演进特征、词库热词及编译好的完整人设提示词。
+- `dy_collect_lexicon`：主动爬取/收集刷抖音、看热评或聊天时遇到的热梗、反应短句、萌宠词、抽象表达到持久化词库（自动去重并累加出现热度）。
+- `dy_evolve_persona`：在开启 `autoEvolve` 时，吸收高热度词条进常用口癖、沉淀 1–2 条新表达习惯并写入演进日志（主人随时可在控制台审删或停用）。
+
+### 语料与草稿
+- `dy_draft_comment` / `dy_post_comment` / `dy_list_drafts` / `dy_list_harvested`：评论草稿审批与高赞热评语料查询。
+
+## 3. 刷抖音挑食与互动准则
+
+1. **先读人设再出发**：开工前调用 `dy_get_persona` 确认主人设定的性格、偏爱题材、讨厌题材与最新词库。
+2. **严格挑食、不好笑秒划走**：遇到广告、带货、直播、鸡汤说教、尴尬摆拍或不好笑的视频，直接在内置浏览器划走并调用 `dy_record_interaction(action="skip")`。
+3. **好玩视频全套互动**：遇到戳中喜好的萌宠、搞笑、抽象、整活反转视频，按真实兴趣在内置浏览器里**点赞、收藏、发文字或无字梗图评论**（联动 `shuo-ren-hua`），遇到神级好笑视频顺手调用 `dy_share_video` 分享给好友或群聊！
+4. **边刷边学、自然进化**：看到评论区有意思的新梗调用 `dy_collect_lexicon` 入库；攒够新语料后用 `dy_evolve_persona` 温和迭代一条新习惯，不跑偏、不硬拗。
+5. **主动社交像真朋友**：找好友/群聊说话前先看 `dy_get_chat_history`，顺着上下文或带着刚刷到的好玩视频自然开口，绝不群发早安晚安和 AI 客服问候。

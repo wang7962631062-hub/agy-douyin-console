@@ -34,6 +34,8 @@ function resolveDyonebotPaths(customRoot = '') {
     loginLog: path.join(dyBotDir, 'login_log.txt'),
     bridgeLog: path.join(dyBotDir, 'logs', 'bridge.log'),
     bridgeState: path.join(dyBotDir, 'onebot_bridge_state.json'),
+    riskGuardFile: path.join(dyBotDir, 'group_risk_guard.json'),
+    bridgeConfig: path.join(dyBotDir, 'onebot_bridge.config.json'),
     hakimiConfig: path.join(os.homedir(), '.gemini', 'agy-hakimipara', 'config.json'),
   };
 }
@@ -249,6 +251,61 @@ function readTailLines(filePath, maxLines = 12) {
   }
 }
 
+function readGroupRiskGuard(riskGuardFile) {
+  try {
+    if (!fs.existsSync(riskGuardFile)) {
+      return { activeCount: 0, items: [] };
+    }
+    const raw = JSON.parse(fs.readFileSync(riskGuardFile, 'utf8'));
+    const groups = raw && typeof raw.groups === 'object' ? raw.groups : {};
+    const nowSec = Math.floor(Date.now() / 1000);
+    const items = [];
+    for (const [convId, item] of Object.entries(groups)) {
+      if (!item || typeof item !== 'object') continue;
+      const until = Number(item.cooldown_until || 0);
+      if (until <= nowSec) continue;
+      const remSec = Math.max(0, Math.round(until - nowSec));
+      const remMin = Math.max(1, Math.ceil(remSec / 60));
+      const remH = Math.floor(remMin / 60);
+      const remM = remMin % 60;
+      items.push({
+        conversationId: String(item.conversation_id || convId),
+        groupId: item.group_id != null ? String(item.group_id) : '',
+        statusCode: String(item.status_code || '7523'),
+        visibleCode: String(item.visible_code || ''),
+        reason: String(item.reason || '抖音群聊触发 7523 仅自己可见风控'),
+        triggeredAt: item.triggered_at ? new Date(Number(item.triggered_at) * 1000).toISOString() : null,
+        cooldownUntil: new Date(until * 1000).toISOString(),
+        hitCount: Number(item.hit_count || 1),
+        lastText: String(item.last_text || ''),
+        remainingSec: remSec,
+        remainingText: remH > 0 ? `${remH} 小时 ${remM} 分钟` : `${remM} 分钟`,
+      });
+    }
+    items.sort((a, b) => Date.parse(b.triggeredAt || 0) - Date.parse(a.triggeredAt || 0));
+    return { activeCount: items.length, items };
+  } catch {
+    return { activeCount: 0, items: [] };
+  }
+}
+
+function readDyonebotHttpConfig(bridgeConfigFile) {
+  try {
+    if (!fs.existsSync(bridgeConfigFile)) return { baseUrl: 'http://127.0.0.1:6701', accessToken: '' };
+    const cfg = JSON.parse(fs.readFileSync(bridgeConfigFile, 'utf8'));
+    const ha = cfg?.http_api || {};
+    const host = String(ha.host || '127.0.0.1').trim() || '127.0.0.1';
+    const port = Number(ha.port) || 6701;
+    const prefix = String(ha.path || '/').replace(/\/+$/, '');
+    return {
+      baseUrl: `http://${host}:${port}${prefix}`,
+      accessToken: String(ha.access_token || '').trim(),
+    };
+  } catch {
+    return { baseUrl: 'http://127.0.0.1:6701', accessToken: '' };
+  }
+}
+
 function extractFailureLine(stdoutBuf = '', stderrBuf = '', loginLogPath = '') {
   const fromLog = readTailLines(loginLogPath, 10);
   const logHit = [...fromLog].reverse().find((l) => /LOGIN_FAILED|error_code=|RuntimeError|TimeoutError|失败|异常/i.test(l));
@@ -362,6 +419,7 @@ export function createDyonebotManager({ store, rootDir = '' } = {}) {
 
     const hakimiWhitelist = readHakimiparaWhitelist(p.hakimiConfig);
     const recentSenders = readRecentIncomingSenders(p.bridgeState, hakimiWhitelist);
+    const groupRiskGuard = readGroupRiskGuard(p.riskGuardFile);
 
     let phase = 'not_installed';
     let phaseText = '未检测到 dyonebot';
@@ -372,6 +430,9 @@ export function createDyonebotManager({ store, rootDir = '' } = {}) {
       } else if (bridgeRunning && hakimiWhitelist.blockingAll) {
         phase = 'running_blocked';
         phaseText = '已连上（哈基米白名单为空）';
+      } else if (bridgeRunning && groupRiskGuard.activeCount > 0) {
+        phase = 'running_risk_guard';
+        phaseText = `运行中（${groupRiskGuard.activeCount} 个群 7523 熔断）`;
       } else if (bridgeRunning) {
         phase = 'running';
         phaseText = '全自动聊天运行中';
@@ -399,6 +460,7 @@ export function createDyonebotManager({ store, rootDir = '' } = {}) {
       missingSendKeys: envSt.missingSendKeys,
       hakimiWhitelist,
       recentSenders,
+      groupRiskGuard,
       qrRunning,
       qrStartedAt: qrStartedAt ? new Date(qrStartedAt).toISOString() : null,
       qrUpdatedAt: qrInfo.updatedAt,
@@ -679,6 +741,53 @@ export function createDyonebotManager({ store, rootDir = '' } = {}) {
     return saveCredentials({ cookie: rawCookie });
   }
 
+  async function clearGroupRiskGuard(groupId = '') {
+    const target = String(groupId || '').trim();
+    let clearedViaApi = false;
+    try {
+      const ep = readDyonebotHttpConfig(p.bridgeConfig);
+      const headers = { 'content-type': 'application/json' };
+      if (ep.accessToken) headers.authorization = `Bearer ${ep.accessToken}`;
+      const res = await fetch(`${ep.baseUrl}/clear_group_risk_guard`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(target ? { group_id: target } : {}),
+        signal: AbortSignal.timeout(4000),
+      });
+      if (res.ok) clearedViaApi = true;
+    } catch {}
+
+    if (!clearedViaApi && fs.existsSync(p.riskGuardFile)) {
+      try {
+        const raw = JSON.parse(fs.readFileSync(p.riskGuardFile, 'utf8'));
+        const groups = raw && typeof raw.groups === 'object' ? raw.groups : {};
+        if (!target) {
+          raw.groups = {};
+        } else {
+          for (const [k, item] of Object.entries(groups)) {
+            if (k === target || String(item?.group_id || '') === target) {
+              delete groups[k];
+            }
+          }
+          raw.groups = groups;
+        }
+        raw.updated_at = Math.floor(Date.now() / 1000);
+        const tmp = `${p.riskGuardFile}.tmp`;
+        fs.writeFileSync(tmp, `${JSON.stringify(raw, null, 2)}\n`, 'utf8');
+        fs.renameSync(tmp, p.riskGuardFile);
+      } catch (err) {
+        return { ok: false, error: `解除熔断失败：${err?.message || err}` };
+      }
+    }
+
+    store?.appendActivity({
+      level: 'ok',
+      category: 'dyonebot',
+      message: target ? `已手动解除群聊 ${target} 的 7523 风控熔断` : '已手动解除全部群聊的 7523 风控熔断',
+    });
+    return { ok: true, status: getStatus({ includeQr: false }) };
+  }
+
   function shutdown() {
     stopQr();
     stopBridge();
@@ -697,6 +806,7 @@ export function createDyonebotManager({ store, rootDir = '' } = {}) {
     saveCredentials,
     startBridge,
     stopBridge,
+    clearGroupRiskGuard,
     shutdown,
   };
 }
