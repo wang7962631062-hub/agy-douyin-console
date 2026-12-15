@@ -33,24 +33,209 @@ function resolveDyonebotPaths(customRoot = '') {
     qrPng: path.join(dyBotDir, 'login_qr.png'),
     loginLog: path.join(dyBotDir, 'login_log.txt'),
     bridgeLog: path.join(dyBotDir, 'logs', 'bridge.log'),
+    bridgeState: path.join(dyBotDir, 'onebot_bridge_state.json'),
+    hakimiConfig: path.join(os.homedir(), '.gemini', 'agy-hakimipara', 'config.json'),
   };
+}
+
+function unquoteEnvVal(raw = '') {
+  let v = String(raw || '').trim();
+  if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) {
+    v = v.slice(1, -1);
+  }
+  return v.replace(/\\"/g, '"').replace(/\\\\/g, '\\');
+}
+
+function parseEnvFileMap(envFile) {
+  const map = {};
+  if (!fs.existsSync(envFile)) return map;
+  const raw = fs.readFileSync(envFile, 'utf8');
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eq = trimmed.indexOf('=');
+    if (eq <= 0) continue;
+    const k = trimmed.slice(0, eq).trim();
+    map[k] = unquoteEnvVal(trimmed.slice(eq + 1));
+  }
+  return map;
+}
+
+function extractCookieField(cookieStr = '', fieldName = '') {
+  const target = String(fieldName || '').trim();
+  if (!target) return '';
+  for (const part of String(cookieStr || '').split(';')) {
+    const eq = part.indexOf('=');
+    if (eq <= 0) continue;
+    if (part.slice(0, eq).trim() === target) {
+      return part.slice(eq + 1).trim();
+    }
+  }
+  return '';
 }
 
 function readEnvLoginStatus(envFile) {
   try {
-    if (!fs.existsSync(envFile)) return { hasCookie: false, cookieCount: 0 };
-    const raw = fs.readFileSync(envFile, 'utf8');
-    for (const line of raw.split(/\r?\n/)) {
-      const trimmed = line.trim();
-      if (trimmed.startsWith('DY_COOKIES=')) {
-        const val = trimmed.slice('DY_COOKIES='.length).trim().replace(/^['"]|['"]$/g, '');
-        const count = val ? val.split(';').map((x) => x.trim()).filter(Boolean).length : 0;
-        return { hasCookie: count > 0, cookieCount: count };
+    const map = parseEnvFileMap(envFile);
+    const cookieVal = map.DY_COOKIES || '';
+    const count = cookieVal ? cookieVal.split(';').map((x) => x.trim()).filter(Boolean).length : 0;
+    const hasCookie = count > 0;
+    const ticket = map.DY_TICKET || '';
+    const tsSign = map.DY_TS_SIGN || '';
+    const clientCert = map.DY_CLIENT_CERT || '';
+    const privateKey = map.DY_PRIVATE_KEY || '';
+    const missingSendKeys = [];
+    if (!ticket) missingSendKeys.push('DY_TICKET');
+    if (!tsSign) missingSendKeys.push('DY_TS_SIGN');
+    if (!privateKey) missingSendKeys.push('DY_PRIVATE_KEY');
+    const hasSendKeys = missingSendKeys.length === 0;
+    const cookieSignId = extractCookieField(cookieVal, 'bd_ticket_guard_ts_sign_id');
+    const sendKeysMatchCookie = Boolean(hasSendKeys && (!cookieSignId || tsSign.startsWith(cookieSignId)));
+    return {
+      hasCookie,
+      cookieCount: count,
+      hasTicket: Boolean(ticket),
+      hasTsSign: Boolean(tsSign),
+      hasClientCert: Boolean(clientCert),
+      hasPrivateKey: Boolean(privateKey),
+      hasSendKeys,
+      sendKeysMatchCookie,
+      canSendMessages: Boolean(hasCookie && hasSendKeys && sendKeysMatchCookie),
+      missingSendKeys,
+      cookieSignIdPresent: Boolean(cookieSignId),
+    };
+  } catch {
+    return {
+      hasCookie: false,
+      cookieCount: 0,
+      hasTicket: false,
+      hasTsSign: false,
+      hasClientCert: false,
+      hasPrivateKey: false,
+      hasSendKeys: false,
+      sendKeysMatchCookie: false,
+      canSendMessages: false,
+      missingSendKeys: ['DY_TICKET', 'DY_TS_SIGN', 'DY_PRIVATE_KEY'],
+      cookieSignIdPresent: false,
+    };
+  }
+}
+
+function tryJsonParse(val) {
+  if (val && typeof val === 'object') return val;
+  if (typeof val !== 'string') return null;
+  const s = val.trim();
+  if (!s) return null;
+  try {
+    return JSON.parse(s);
+  } catch {
+    return null;
+  }
+}
+
+function unwrapDataJson(val) {
+  const obj = tryJsonParse(val);
+  if (!obj || typeof obj !== 'object') return null;
+  if (typeof obj.data === 'string') {
+    const inner = tryJsonParse(obj.data);
+    if (inner && typeof inner === 'object') return inner;
+  }
+  if (obj.data && typeof obj.data === 'object') return obj.data;
+  return obj;
+}
+
+function parseSecurityPayload(rawInput = '') {
+  const text = String(rawInput || '').trim();
+  if (!text) return null;
+  const root = tryJsonParse(text);
+  if (!root || typeof root !== 'object') {
+    throw new Error('安全密钥内容不是合法 JSON。请点击「复制浏览器提取命令」，在已登录的 douyin.com 页面按 F12 切到「控制台 (Console)」粘贴回车，再把剪贴板里的结果贴到这里。');
+  }
+
+  let ticket = '';
+  let tsSign = '';
+  let clientCert = '';
+  let privateKey = '';
+
+  const visit = (node) => {
+    const obj = unwrapDataJson(node);
+    if (!obj || typeof obj !== 'object') return;
+    if (typeof obj.ticket === 'string' && obj.ticket.trim()) ticket = obj.ticket.trim();
+    if (typeof obj.ts_sign === 'string' && obj.ts_sign.trim()) tsSign = obj.ts_sign.trim();
+    if (typeof obj.client_cert === 'string' && obj.client_cert.trim()) clientCert = obj.client_cert.trim();
+    if (typeof obj.ec_privateKey === 'string' && obj.ec_privateKey.trim()) privateKey = obj.ec_privateKey.trim();
+    if (typeof obj.private_key === 'string' && obj.private_key.trim() && !privateKey) privateKey = obj.private_key.trim();
+    for (const val of Object.values(obj)) {
+      if (typeof val === 'string' && (val.trim().startsWith('{') || val.trim().startsWith('"'))) {
+        visit(val);
+      } else if (val && typeof val === 'object' && !Array.isArray(val)) {
+        visit(val);
       }
     }
-    return { hasCookie: false, cookieCount: 0 };
+  };
+
+  visit(root);
+  return {
+    ticket,
+    tsSign,
+    clientCert,
+    privateKey,
+  };
+}
+
+function readHakimiparaWhitelist(configPath) {
+  try {
+    if (!fs.existsSync(configPath)) {
+      return { installed: false, allowPrivate: [], allowGroups: [], ownerQQ: '', allowAllWhenEmpty: false, blockingAll: false };
+    }
+    const cfg = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    const allowPrivate = Array.isArray(cfg?.allow?.private) ? cfg.allow.private.map((x) => String(x).trim()).filter(Boolean) : [];
+    const allowGroups = Array.isArray(cfg?.allow?.groups) ? cfg.allow.groups.map((x) => String(x).trim()).filter(Boolean) : [];
+    const ownerQQ = cfg?.ownerQQ != null ? String(cfg.ownerQQ).trim() : '';
+    const allowAllWhenEmpty = cfg?.allowAllWhenEmpty === true;
+    const blockingAll = !allowAllWhenEmpty && allowPrivate.length === 0 && allowGroups.length === 0 && !ownerQQ;
+    return {
+      installed: true,
+      allowPrivate,
+      allowGroups,
+      ownerQQ,
+      allowAllWhenEmpty,
+      blockingAll,
+    };
   } catch {
-    return { hasCookie: false, cookieCount: 0 };
+    return { installed: false, allowPrivate: [], allowGroups: [], ownerQQ: '', allowAllWhenEmpty: false, blockingAll: false };
+  }
+}
+
+function readRecentIncomingSenders(stateFile, hakimiWhitelist) {
+  try {
+    if (!fs.existsSync(stateFile)) return [];
+    const st = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+    const selfUid = String(st?.self_uid || '').trim();
+    const msgs = Array.isArray(st?.messages) ? st.messages : [];
+    const bySender = new Map();
+    for (let i = msgs.length - 1; i >= 0; i -= 1) {
+      const m = msgs[i];
+      if (!m || Number(m.conversation_type) !== 1) continue;
+      const sender = String(m.sender || '').trim();
+      if (!sender || sender === selfUid || sender === '1128') continue;
+      if (bySender.has(sender)) continue;
+      const preview = String(m.text || '').replace(/\[CQ:[^\]]+\]/g, '[图片/表情]').trim().slice(0, 36);
+      const allowed = Boolean(
+        hakimiWhitelist?.allowAllWhenEmpty
+        || hakimiWhitelist?.ownerQQ === sender
+        || (hakimiWhitelist?.allowPrivate || []).includes(sender),
+      );
+      bySender.set(sender, {
+        senderId: sender,
+        lastText: preview || '(非文本消息)',
+        allowed,
+      });
+      if (bySender.size >= 6) break;
+    }
+    return Array.from(bySender.values());
+  } catch {
+    return [];
   }
 }
 
@@ -89,28 +274,35 @@ function normalizePastedCookie(raw = '') {
   return s;
 }
 
-function writeEnvCookieAtomic(envFile, cookieStr) {
+function writeEnvValuesAtomic(envFile, updates = {}) {
   const dir = path.dirname(envFile);
   fs.mkdirSync(dir, { recursive: true });
   const existingLines = fs.existsSync(envFile)
     ? fs.readFileSync(envFile, 'utf8').split(/\r?\n/)
     : [];
-  const safeVal = cookieStr.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-  const nextLine = `DY_COOKIES="${safeVal}"`;
-  let replaced = false;
+  const entries = Object.entries(updates).filter(([, v]) => typeof v === 'string' && v.length > 0);
+  const handled = new Set();
+  const formatLine = (k, v) => `${k}="${v.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+
   const outLines = existingLines.map((line) => {
-    if (/^\s*DY_COOKIES\s*=/.test(line)) {
-      replaced = true;
-      return nextLine;
+    for (const [k, v] of entries) {
+      if (new RegExp(`^\\s*${k}\\s*=`).test(line)) {
+        handled.add(k);
+        return formatLine(k, v);
+      }
     }
     return line;
   });
-  if (!replaced) {
-    if (outLines.length > 0 && outLines[outLines.length - 1] !== '') {
-      outLines.push('');
+
+  for (const [k, v] of entries) {
+    if (!handled.has(k)) {
+      if (outLines.length > 0 && outLines[outLines.length - 1] !== '') {
+        outLines.push('');
+      }
+      outLines.push(formatLine(k, v));
     }
-    outLines.push(nextLine);
   }
+
   const tmpFile = `${envFile}.tmp.${process.pid}.${Date.now()}`;
   fs.writeFileSync(tmpFile, `${outLines.join('\n').replace(/\n*$/, '\n')}`, 'utf8');
   fs.renameSync(tmpFile, envFile);
@@ -168,10 +360,19 @@ export function createDyonebotManager({ store, rootDir = '' } = {}) {
     const bridgeRunning = isBridgeRunning();
     const qrInfo = includeQr ? getQrDataUrl() : { dataUrl: '', updatedAt: null };
 
+    const hakimiWhitelist = readHakimiparaWhitelist(p.hakimiConfig);
+    const recentSenders = readRecentIncomingSenders(p.bridgeState, hakimiWhitelist);
+
     let phase = 'not_installed';
     let phaseText = '未检测到 dyonebot';
     if (installed) {
-      if (bridgeRunning) {
+      if (bridgeRunning && !envSt.canSendMessages) {
+        phase = 'running_readonly';
+        phaseText = '已收消息（缺发信密钥）';
+      } else if (bridgeRunning && hakimiWhitelist.blockingAll) {
+        phase = 'running_blocked';
+        phaseText = '已连上（哈基米白名单为空）';
+      } else if (bridgeRunning) {
         phase = 'running';
         phaseText = '全自动聊天运行中';
       } else if (qrRunning) {
@@ -179,7 +380,7 @@ export function createDyonebotManager({ store, rootDir = '' } = {}) {
         phaseText = '等待抖音扫码确认';
       } else if (envSt.hasCookie) {
         phase = 'ready';
-        phaseText = '已扫码登录（待启动聊天桥）';
+        phaseText = envSt.canSendMessages ? '已登录（待启动聊天桥）' : '已有 Cookie（缺发信密钥）';
       } else {
         phase = 'need_login';
         phaseText = '未登录（请点下方扫码）';
@@ -192,6 +393,12 @@ export function createDyonebotManager({ store, rootDir = '' } = {}) {
       phaseText,
       loggedIn: envSt.hasCookie,
       cookieCount: envSt.cookieCount,
+      hasSendKeys: envSt.hasSendKeys,
+      sendKeysMatchCookie: envSt.sendKeysMatchCookie,
+      canSendMessages: envSt.canSendMessages,
+      missingSendKeys: envSt.missingSendKeys,
+      hakimiWhitelist,
+      recentSenders,
       qrRunning,
       qrStartedAt: qrStartedAt ? new Date(qrStartedAt).toISOString() : null,
       qrUpdatedAt: qrInfo.updatedAt,
@@ -380,24 +587,67 @@ export function createDyonebotManager({ store, rootDir = '' } = {}) {
     return { ok: true, status: getStatus({ includeQr: false }) };
   }
 
-  function saveCookie(rawCookie = '') {
+  function saveCredentials({ cookie = '', securityJson = '' } = {}) {
     if (!isInstalled()) {
       return { ok: false, error: `未找到 dyonebot 环境（${p.root}）` };
     }
-    const normalized = normalizePastedCookie(rawCookie);
-    if (!normalized) {
-      return { ok: false, error: '请先粘贴从网页版抖音复制的完整 Cookie 字符串' };
+    const existingMap = parseEnvFileMap(p.envFile);
+    const normalizedCookie = normalizePastedCookie(cookie);
+    const rawSec = String(securityJson || '').trim();
+
+    if (!normalizedCookie && !rawSec) {
+      return { ok: false, error: '请至少粘贴 Cookie 字符串或浏览器导出的安全密钥 JSON' };
     }
-    const hasSession = /(?:^|;\s*)(?:sessionid|sessionid_ss|sid_tt)=[^;\s]+/i.test(normalized);
-    if (!hasSession) {
-      return {
-        ok: false,
-        error: '这份 Cookie 里缺少 sessionid / sid_tt（说明还没登录，或复制的不完整）。请在已登录的 douyin.com 页面按 F12 → 网络(Network) → 复制任意接口的 Request Header 里的完整 cookie。',
-      };
+
+    const updates = {};
+    let effectiveCookie = existingMap.DY_COOKIES || '';
+
+    if (normalizedCookie) {
+      const hasSession = /(?:^|;\s*)(?:sessionid|sessionid_ss|sid_tt)=[^;\s]+/i.test(normalizedCookie);
+      if (!hasSession) {
+        return {
+          ok: false,
+          error: '这份 Cookie 里缺少 sessionid / sid_tt（说明还没登录，或复制的不完整）。请在已登录的 douyin.com 页面按 F12 → 网络(Network) → 复制请求标头里的完整 cookie。',
+        };
+      }
+      updates.DY_COOKIES = normalizedCookie;
+      effectiveCookie = normalizedCookie;
+    } else if (!effectiveCookie) {
+      return { ok: false, error: '当前还没有保存 Cookie，请先把完整 Cookie 一起粘贴保存。' };
+    }
+
+    if (rawSec) {
+      let sec;
+      try {
+        sec = parseSecurityPayload(rawSec);
+      } catch (err) {
+        return { ok: false, error: err?.message || String(err) };
+      }
+      const missing = [];
+      if (!sec?.ticket) missing.push('ticket');
+      if (!sec?.tsSign) missing.push('ts_sign');
+      if (!sec?.privateKey) missing.push('ec_privateKey');
+      if (missing.length > 0) {
+        return {
+          ok: false,
+          error: `安全密钥 JSON 缺少必需字段：${missing.join(', ')}。请确认是在已登录的 www.douyin.com 标签页（不是其它网站）控制台里执行的提取命令。`,
+        };
+      }
+      const cookieSignId = extractCookieField(effectiveCookie, 'bd_ticket_guard_ts_sign_id');
+      if (cookieSignId && !sec.tsSign.startsWith(cookieSignId)) {
+        return {
+          ok: false,
+          error: '这组安全密钥和当前 Cookie 不是同一次登录（bd_ticket_guard_ts_sign_id 与 ts_sign 前缀不一致）。请在同一个已登录的 douyin.com 标签页里同时重新复制 Cookie 和安全密钥再保存。',
+        };
+      }
+      updates.DY_TICKET = sec.ticket;
+      updates.DY_TS_SIGN = sec.tsSign;
+      if (sec.clientCert) updates.DY_CLIENT_CERT = sec.clientCert;
+      updates.DY_PRIVATE_KEY = sec.privateKey;
     }
 
     stopQr();
-    writeEnvCookieAtomic(p.envFile, normalized);
+    writeEnvValuesAtomic(p.envFile, updates);
     qrLastError = '';
     bridgeLastError = '';
 
@@ -405,7 +655,9 @@ export function createDyonebotManager({ store, rootDir = '' } = {}) {
     store?.appendActivity({
       level: 'ok',
       category: 'dyonebot',
-      message: `已保存抖音 Cookie 凭据（${envNow.cookieCount} 项），正在自动拉起全自动聊天桥...`,
+      message: envNow.canSendMessages
+        ? `已保存抖音完整收发凭据（Cookie ${envNow.cookieCount} 项 + bd-ticket-guard 密钥齐备），正在重启全自动聊天桥...`
+        : `已保存抖音 Cookie 凭据（${envNow.cookieCount} 项；仍缺发信密钥 ${envNow.missingSendKeys.join('/')}，目前仅能收消息）`,
     });
 
     if (isBridgeRunning()) {
@@ -416,9 +668,15 @@ export function createDyonebotManager({ store, rootDir = '' } = {}) {
       ok: true,
       saved: true,
       cookieCount: envNow.cookieCount,
+      canSendMessages: envNow.canSendMessages,
+      missingSendKeys: envNow.missingSendKeys,
       bridgeStarted: Boolean(started?.ok),
       status: getStatus({ includeQr: false }),
     };
+  }
+
+  function saveCookie(rawCookie = '') {
+    return saveCredentials({ cookie: rawCookie });
   }
 
   function shutdown() {
@@ -436,6 +694,7 @@ export function createDyonebotManager({ store, rootDir = '' } = {}) {
     startQr,
     stopQr,
     saveCookie,
+    saveCredentials,
     startBridge,
     stopBridge,
     shutdown,

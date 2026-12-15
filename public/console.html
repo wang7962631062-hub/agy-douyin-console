@@ -417,6 +417,43 @@
       outline: none;
     }
     .cookie-textarea:focus { border-color: var(--accent); }
+    .health-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .sender-list {
+      display: none;
+      margin-top: 10px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      font-size: 12px;
+    }
+    .sender-list.show { display: block; }
+    .sender-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 5px 0;
+      border-top: 1px solid var(--border);
+    }
+    .sender-row:first-of-type { border-top: none; }
+    .code-cmd {
+      margin-top: 6px;
+      padding: 7px 9px;
+      border-radius: 8px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 11px;
+      color: var(--cyan);
+      word-break: break-all;
+      user-select: all;
+    }
 
     .progress-bar {
       height: 7px;
@@ -579,7 +616,9 @@
             <li>在「AGY哈基米控制台」勾好白名单好友/群，就能全自动收发聊天。</li>
           </ol>
           <div id="dyonebot-detail" style="margin-top:8px;font-size:12px;color:var(--muted);"></div>
+          <div id="dyonebot-health" class="health-bar"></div>
           <div id="dyonebot-error" class="dy-error-box"></div>
+          <div id="dyonebot-senders" class="sender-list"></div>
           <div id="dyonebot-logs" class="dy-log-box"></div>
           <div class="btn-row">
             <button id="btn-qr-start" class="btn primary">📱 生成登录二维码</button>
@@ -588,13 +627,22 @@
             <button id="btn-bridge-stop" class="btn danger">⏹️ 停止聊天</button>
           </div>
           <details id="cookie-fallback" class="cookie-fallback">
-            <summary>🔑 扫码遇到 2046 安全验证？点这里改用 Cookie 登录</summary>
-            <div style="font-size:12px;color:var(--text-secondary);margin-top:6px;">
-              在已登录网页版抖音（douyin.com）的浏览器里按 <b>F12 → 网络(Network)</b> → 点任意请求 → 复制请求头里的完整 <b>cookie</b>（需含 <code>sessionid</code>）粘到下面保存即可。
+            <summary>🔑 手动导入 Cookie 与发信密钥（解决 2046 风控 / 能收不能回私信）</summary>
+            <div style="font-size:12px;color:var(--text-secondary);margin-top:8px;">
+              <b>① Cookie（收消息）</b>：在已登录 <code>douyin.com</code> 的浏览器按 <b>F12 → 网络 → 请求标头 → 右键 cookie 复制值</b>。<span style="color:var(--muted);">（若已保存过 Cookie，这里可留空，只填下面第 ② 项补齐发信密钥）</span>
             </div>
-            <textarea id="dy-cookie-input" class="cookie-textarea" placeholder="粘贴完整的 Cookie 字符串（例如：ttwid=...; sessionid=...; ...）"></textarea>
+            <textarea id="dy-cookie-input" class="cookie-textarea" placeholder="粘贴完整的 Cookie 字符串（已有 Cookie 时可留空）"></textarea>
+
+            <div style="font-size:12px;color:var(--text-secondary);margin-top:10px;">
+              <b>② 发信安全密钥（发私信 / 拉群必需）</b>：同一个 <code>douyin.com</code> 页面按 F12 切到 <b>控制台 (Console，<code>&gt;_</code> 图标)</b>，粘贴下方命令按回车，结果会自动进剪贴板，粘到下面保存即可：
+            </div>
+            <div id="dy-sec-cmd" class="code-cmd">copy(JSON.stringify(Object.fromEntries(Object.keys(localStorage).filter(k=&gt;/web_protect|s_sdk_crypt_sdk/i.test(k)).map(k=&gt;[k,localStorage.getItem(k)]))))</div>
+            <div class="btn-row" style="margin-top:6px;">
+              <button id="btn-copy-sec-cmd" class="btn sm" type="button">📋 一键复制提取命令</button>
+            </div>
+            <textarea id="dy-sec-input" class="cookie-textarea" placeholder='粘贴控制台回车后自动复制出来的 JSON（包含 web_protect 与 s_sdk_crypt_sdk）'></textarea>
             <div class="btn-row" style="margin-top:8px;">
-              <button id="btn-cookie-save" class="btn ok sm">💾 保存 Cookie 并启动聊天</button>
+              <button id="btn-cookie-save" class="btn ok sm">💾 保存凭据并重启聊天桥</button>
             </div>
           </details>
         </div>
@@ -856,16 +904,31 @@
     var statChat = document.getElementById('stat-chat');
     var statChatHint = document.getElementById('stat-chat-hint');
 
-    var clsMap = { running: 'ok', scanning: 'warn', ready: 'cyan', need_login: 'warn', not_installed: 'err' };
+    var clsMap = {
+      running: 'ok',
+      running_readonly: 'warn',
+      running_blocked: 'warn',
+      scanning: 'warn',
+      ready: 'cyan',
+      need_login: 'warn',
+      not_installed: 'err',
+    };
     var c = clsMap[dy.phase] || '';
     pillChat.className = 'pill ' + c;
     pillChat.innerHTML = '<span class="dot"></span>' + esc(dy.phaseText || '未知');
     badgeDy.className = 'pill ' + c;
     badgeDy.textContent = dy.phaseText || '未知';
 
-    if (dy.bridgeRunning) {
+    var wl = dy.hakimiWhitelist || {};
+    if (dy.bridgeRunning && !dy.canSendMessages) {
+      statChat.textContent = '仅能收信';
+      statChatHint.textContent = '缺发信密钥（请补录下方第 ② 步）';
+    } else if (dy.bridgeRunning && wl.blockingAll) {
+      statChat.textContent = '白名单拦截';
+      statChatHint.textContent = '请在哈基米控制台填入私聊好友 ID';
+    } else if (dy.bridgeRunning) {
       statChat.textContent = '运行中';
-      statChatHint.textContent = '已自动连入 AGY哈基米控制台（开电脑即在线）';
+      statChatHint.textContent = '收发凭据齐备，已连入哈基米控制台';
     } else if (dy.qrRunning) {
       statChat.textContent = '等扫码';
       statChatHint.textContent = '请拿抖音小号扫下方二维码';
@@ -882,8 +945,12 @@
       qrBox.innerHTML = '<img src="' + dy.qrDataUrl + '" alt="抖音扫码登录">';
     } else if (dy.qrRunning) {
       qrBox.innerHTML = '正在向抖音申请<br>最新二维码...<br>请等 3 秒';
+    } else if (dy.bridgeRunning && !dy.canSendMessages) {
+      qrBox.innerHTML = '<div style="color:#d97706;font-weight:800;font-size:13px;">⚠️ 已连上但缺发信密钥<br><span style="font-weight:400;font-size:12px;color:#475569;">请补录下方第 ② 步即可回私信</span></div>';
+    } else if (dy.bridgeRunning && wl.blockingAll) {
+      qrBox.innerHTML = '<div style="color:#d97706;font-weight:800;font-size:13px;">⚠️ 哈基米白名单为空<br><span style="font-weight:400;font-size:12px;color:#475569;">请把好友 ID 加进白名单</span></div>';
     } else if (dy.bridgeRunning) {
-      qrBox.innerHTML = '<div style="color:#16a34a;font-weight:800;font-size:14px;">✅ 已登录并运行中<br><span style="font-weight:400;font-size:12px;color:#475569;">无需重复扫码</span></div>';
+      qrBox.innerHTML = '<div style="color:#16a34a;font-weight:800;font-size:14px;">✅ 收发全通运行中<br><span style="font-weight:400;font-size:12px;color:#475569;">无需重复扫码</span></div>';
     } else if (dy.loggedIn) {
       qrBox.innerHTML = '<div style="color:#0891b2;font-weight:800;font-size:13px;">✅ 已有登录态<br><span style="font-weight:400;font-size:12px;color:#475569;">可直接点启动聊天</span></div>';
     } else {
@@ -901,6 +968,25 @@
     if (dy.bridgeStartedAt && dy.bridgeRunning) detailParts.push('聊天桥启动于 ' + fmtTime(dy.bridgeStartedAt));
     document.getElementById('dyonebot-detail').textContent = detailParts.join(' · ');
 
+    // Health badges: receive / send keys / Hakimipara whitelist
+    var healthEl = document.getElementById('dyonebot-health');
+    if (healthEl) {
+      var recvPill = dy.loggedIn
+        ? '<span class="pill ok"><span class="dot"></span>收消息 Cookie 已就绪 (' + (dy.cookieCount || 0) + ')</span>'
+        : '<span class="pill warn"><span class="dot"></span>未导入 Cookie</span>';
+      var sendPill = dy.canSendMessages
+        ? '<span class="pill ok"><span class="dot"></span>发信密钥已齐备</span>'
+        : (dy.hasSendKeys && !dy.sendKeysMatchCookie
+          ? '<span class="pill err"><span class="dot"></span>发信密钥与 Cookie 不同步</span>'
+          : '<span class="pill warn"><span class="dot"></span>缺发信密钥（仅能收不能回）</span>');
+      var wlPill = !wl.installed
+        ? ''
+        : (wl.blockingAll
+          ? '<span class="pill err"><span class="dot"></span>哈基米白名单为空（私信全被拦截）</span>'
+          : '<span class="pill ok"><span class="dot"></span>哈基米白名单已放行 (' + ((wl.allowPrivate || []).length + (wl.allowGroups || []).length + (wl.ownerQQ ? 1 : 0)) + ')</span>');
+      healthEl.innerHTML = recvPill + sendPill + wlPill;
+    }
+
     var recent = Array.isArray(dy.recentLogs) ? dy.recentLogs : [];
     var logFailure = '';
     for (var i = recent.length - 1; i >= 0; i -= 1) {
@@ -911,24 +997,59 @@
     }
     var errText = dy.qrLastError || dy.bridgeLastError || (!dy.loggedIn ? logFailure : '');
     var errBox = document.getElementById('dyonebot-error');
+    var warnHtmlParts = [];
+    if (dy.loggedIn && !dy.canSendMessages) {
+      warnHtmlParts.push('<b>⚠️ 当前仅能收私信，还不能回私信：</b>抖音发消息强校验 <code>bd-ticket-guard</code>，请展开下方 <b>「第 ② 步：发信安全密钥」</b> 跑一行控制台命令粘进来就能回复。');
+      if (!window.__dyAutoOpenedCookieFallback) {
+        window.__dyAutoOpenedCookieFallback = true;
+        var fbKey = document.getElementById('cookie-fallback');
+        if (fbKey) fbKey.open = true;
+      }
+    }
+    if (wl.installed && wl.blockingAll) {
+      warnHtmlParts.push('<b>⚠️ AGY哈基米控制台白名单为空：</b>对方发来的私信会被当成未授权会话忽略。请在「AGY哈基米控制台 → 访问与安全」里把下面的好友 ID 加入私聊白名单。');
+    }
     if (errText && !dy.bridgeRunning) {
       var is2046 = /2046/.test(errText);
-      errBox.innerHTML = (is2046
-        ? '<b>⚠️ 抖音触发了安全验证 (error_code=2046)：</b>' + esc(errText) + '<br><span style="color:var(--text-secondary);">建议先在抖音 App 完成安全验证、稍等几分钟再扫，或直接展开下方「改用 Cookie 登录」。</span>'
+      warnHtmlParts.push(is2046
+        ? '<b>⚠️ 抖音触发了安全验证 (error_code=2046)：</b>' + esc(errText) + '<br><span style="color:var(--text-secondary);">建议先在抖音 App 完成安全验证、稍等几分钟再扫，或直接展开下方手动导入凭据。</span>'
         : '<b>⚠️ 最近异常：</b>' + esc(errText));
-      errBox.classList.add('show');
       if (is2046 && !dy.loggedIn && !window.__dyAutoOpenedCookieFallback) {
         window.__dyAutoOpenedCookieFallback = true;
         var fb = document.getElementById('cookie-fallback');
         if (fb) fb.open = true;
       }
+    }
+    if (warnHtmlParts.length > 0) {
+      errBox.innerHTML = warnHtmlParts.join('<div style="margin-top:6px;"></div>');
+      errBox.classList.add('show');
     } else {
       errBox.classList.remove('show');
       errBox.textContent = '';
     }
 
+    // Recent incoming private senders (easy ID copy for Hakimipara whitelist)
+    var sendersEl = document.getElementById('dyonebot-senders');
+    var senders = Array.isArray(dy.recentSenders) ? dy.recentSenders : [];
+    if (sendersEl && senders.length > 0) {
+      sendersEl.innerHTML = '<div style="font-weight:700;margin-bottom:4px;">📩 最近收到过的抖音私聊好友 ID（可直接复制填进哈基米私聊白名单）：</div>' +
+        senders.map(function (s) {
+          var badge = s.allowed
+            ? '<span class="pill ok" style="padding:1px 7px;font-size:11px;">已放行</span>'
+            : '<span class="pill warn" style="padding:1px 7px;font-size:11px;">未在白名单</span>';
+          return '<div class="sender-row">' +
+            '<div><code>' + esc(s.senderId) + '</code> ' + badge + ' <span style="color:var(--muted);">最近消息：' + esc(s.lastText) + '</span></div>' +
+            '<button class="btn sm" type="button" data-copy-uid="' + esc(s.senderId) + '">复制 ID</button>' +
+          '</div>';
+        }).join('');
+      sendersEl.classList.add('show');
+    } else if (sendersEl) {
+      sendersEl.classList.remove('show');
+      sendersEl.innerHTML = '';
+    }
+
     var logBox = document.getElementById('dyonebot-logs');
-    if ((dy.qrRunning || errText) && recent.length > 0 && !dy.bridgeRunning) {
+    if ((dy.qrRunning || (errText && !dy.bridgeRunning)) && recent.length > 0) {
       logBox.textContent = recent.slice(-4).join('\n');
       logBox.classList.add('show');
     } else {
@@ -1160,16 +1281,42 @@
     }
   });
 
-  document.getElementById('btn-cookie-save').addEventListener('click', async function () {
-    var input = document.getElementById('dy-cookie-input');
-    var raw = (input && input.value || '').trim();
-    if (!raw) return toast('请先粘贴完整 Cookie 字符串');
+  document.getElementById('btn-copy-sec-cmd').addEventListener('click', async function () {
+    var cmd = (document.getElementById('dy-sec-cmd').textContent || '').trim();
     try {
-      var res = await api('/api/dyonebot/cookie', 'POST', { cookie: raw });
-      if (input) input.value = '';
+      await navigator.clipboard.writeText(cmd);
+      toast('已复制提取命令，去抖音页面 F12 控制台粘贴回车即可');
+    } catch (_) {
+      toast('剪贴板受限，请直接点上面蓝字命令 Ctrl+C 复制');
+    }
+  });
+
+  document.getElementById('dyonebot-senders').addEventListener('click', async function (ev) {
+    var btn = ev.target.closest('button[data-copy-uid]');
+    if (!btn) return;
+    try {
+      await navigator.clipboard.writeText(btn.dataset.copyUid || '');
+      toast('已复制好友 ID：' + btn.dataset.copyUid);
+    } catch (_) {
+      toast('剪贴板受限，请手动选中复制');
+    }
+  });
+
+  document.getElementById('btn-cookie-save').addEventListener('click', async function () {
+    var cookieInput = document.getElementById('dy-cookie-input');
+    var secInput = document.getElementById('dy-sec-input');
+    var rawCookie = (cookieInput && cookieInput.value || '').trim();
+    var rawSec = (secInput && secInput.value || '').trim();
+    if (!rawCookie && !rawSec) return toast('请粘贴 Cookie 或安全密钥 JSON');
+    try {
+      var res = await api('/api/dyonebot/credentials', 'POST', { cookie: rawCookie, securityJson: rawSec });
+      if (cookieInput) cookieInput.value = '';
+      if (secInput) secInput.value = '';
       if (res.status) renderDyonebot(res.status);
       await loadStatus();
-      toast('Cookie 已保存（' + (res.cookieCount || 0) + ' 项），正在启动全自动聊天桥');
+      toast(res.canSendMessages
+        ? '收发凭据已全部就绪，聊天桥已重启！'
+        : 'Cookie 已保存（仍缺第 ② 步发信密钥，暂仅能收消息）');
     } catch (err) {
       toast(err.message);
     }

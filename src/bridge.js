@@ -590,13 +590,16 @@ export function createDouyinBridgeServer({ dataDir = resolveDataDir(), portOverr
           return;
         }
 
-        if (req.method === 'POST' && pathname === '/api/dyonebot/cookie') {
+        if (req.method === 'POST' && (pathname === '/api/dyonebot/cookie' || pathname === '/api/dyonebot/credentials')) {
           if (isAgentCall) {
-            sendJson({ ok: false, error: '导入 Cookie 凭据请由用户在控制台手动提交' }, 403);
+            sendJson({ ok: false, error: '导入登录凭据请由用户在控制台手动提交' }, 403);
             return;
           }
           const body = await readJsonBody(req);
-          const r = dyonebot.saveCookie(body?.cookie ?? body?.cookies ?? '');
+          const r = dyonebot.saveCredentials({
+            cookie: body?.cookie ?? body?.cookies ?? '',
+            securityJson: body?.securityJson ?? body?.security ?? '',
+          });
           sendJson(r, r.ok ? 200 : 400);
           return;
         }
