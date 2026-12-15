@@ -30,6 +30,8 @@ function resolveDyonebotPaths(customRoot = '') {
     envFile: path.join(spiderDir, '.env'),
     loginScript: path.join(dyBotDir, 'login_qr.py'),
     bridgeScript: path.join(dyBotDir, 'run_bridge.py'),
+    shareScript: path.join(dyBotDir, 'share_video.py'),
+    friendsScript: path.join(dyBotDir, 'friends_sync.py'),
     qrPng: path.join(dyBotDir, 'login_qr.png'),
     loginLog: path.join(dyBotDir, 'login_log.txt'),
     bridgeLog: path.join(dyBotDir, 'logs', 'bridge.log'),
@@ -788,6 +790,94 @@ export function createDyonebotManager({ store, rootDir = '' } = {}) {
     return { ok: true, status: getStatus({ includeQr: false }) };
   }
 
+  function runHelperScript(scriptPath, args = [], { timeoutMs = 35_000 } = {}) {
+    return new Promise((resolve) => {
+      if (!fs.existsSync(p.pythonExe) || !fs.existsSync(scriptPath)) {
+        resolve({ ok: false, error: `缺少脚本或 Python 虚拟环境：${path.basename(scriptPath)}` });
+        return;
+      }
+      const env = { ...process.env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' };
+      const child = spawn(p.pythonExe, [scriptPath, ...args], {
+        cwd: p.dyBotDir,
+        env,
+        windowsHide: true,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      let out = '';
+      let err = '';
+      let settled = false;
+      const done = (val) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(val);
+      };
+      const timer = setTimeout(() => {
+        try { child.kill(); } catch {}
+        done({ ok: false, error: `执行 ${path.basename(scriptPath)} 超时` });
+      }, timeoutMs);
+      child.stdout?.on('data', (c) => { out += c.toString('utf8'); });
+      child.stderr?.on('data', (c) => { err += c.toString('utf8'); });
+      child.on('error', (e) => done({ ok: false, error: String(e?.message || e) }));
+      child.on('close', (code) => {
+        const lines = out.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        for (let i = lines.length - 1; i >= 0; i -= 1) {
+          if (lines[i].startsWith('{') && lines[i].endsWith('}')) {
+            try {
+              const parsed = JSON.parse(lines[i]);
+              done(parsed);
+              return;
+            } catch {}
+          }
+        }
+        done({
+          ok: code === 0,
+          error: code === 0 ? '' : (err.trim().split(/\r?\n/).slice(-1)[0] || out.trim().slice(-200) || `脚本退出码 ${code}`),
+          raw: out.trim().slice(-400),
+        });
+      });
+    });
+  }
+
+  async function syncFriends({ maxCount = 200 } = {}) {
+    if (!readEnvLoginStatus(p.envFile).hasCookie) {
+      return { ok: false, error: '尚未登录抖音凭据，无法拉取好友列表' };
+    }
+    const res = await runHelperScript(p.friendsScript, ['--action', 'sync', '--limit', String(Math.max(10, Math.min(500, Number(maxCount) || 200)))], { timeoutMs: 45_000 });
+    if (res?.ok) {
+      store?.appendActivity({
+        level: 'ok',
+        category: 'social',
+        message: `已一键拉取抖音好友 ${Array.isArray(res.friends) ? res.friends.length : 0} 位`,
+      });
+    }
+    return res;
+  }
+
+  async function resolveFriend(query = '') {
+    const q = String(query || '').trim();
+    if (!q) return { ok: false, error: '请输入抖音号、主页链接、UID 或昵称' };
+    if (!readEnvLoginStatus(p.envFile).hasCookie) {
+      return { ok: false, error: '尚未登录抖音凭据，无法解析抖音用户' };
+    }
+    return runHelperScript(p.friendsScript, ['--action', 'resolve', '--query', q], { timeoutMs: 30_000 });
+  }
+
+  async function shareVideoNative({ targetType = 'private', targetId = '', videoUrl = '', note = '' } = {}) {
+    const cleanId = String(targetId || '').trim();
+    const cleanUrl = String(videoUrl || '').trim();
+    if (!cleanId || !cleanUrl) return { ok: false, error: '缺少 targetId 或 videoUrl' };
+    const args = [
+      '--target-type', targetType === 'group' ? 'group' : 'private',
+      '--target-id', cleanId,
+      '--video-url', cleanUrl,
+    ];
+    if (String(note || '').trim()) {
+      args.push('--note', String(note).trim().slice(0, 200));
+    }
+    return runHelperScript(p.shareScript, args, { timeoutMs: 30_000 });
+  }
+
   function shutdown() {
     stopQr();
     stopBridge();
@@ -807,6 +897,9 @@ export function createDyonebotManager({ store, rootDir = '' } = {}) {
     startBridge,
     stopBridge,
     clearGroupRiskGuard,
+    syncFriends,
+    resolveFriend,
+    shareVideoNative,
     shutdown,
   };
 }

@@ -5,9 +5,11 @@
  * - state/persona.json：用户可自由设定的人设 + 自我迭代沉淀的表达特征与演进日志
  * - state/lexicon.json：从抖音视频、热评、聊天中主动爬取/采集的梗词与句式库
  */
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { atomicWriteJson, readJsonSafe } from './runtime-paths.js';
+import { atomicWriteFile, atomicWriteJson, readJsonSafe } from './runtime-paths.js';
 
 export const PERSONA_PRESETS = Object.freeze({
   sunny_cat: {
@@ -76,6 +78,7 @@ export const DEFAULT_PERSONA = Object.freeze({
   socialStyle: PERSONA_PRESETS.sunny_cat.socialStyle,
   customRules: PERSONA_PRESETS.sunny_cat.customRules,
   autoEvolve: true,
+  syncToHakimiRole: true,
   evolveMinNewTerms: 3,
   version: 1,
   evolvedTraits: [],
@@ -145,6 +148,7 @@ export function normalizePersona(raw = {}) {
     socialStyle: str(src.socialStyle, DEFAULT_PERSONA.socialStyle, 300),
     customRules: String(src.customRules ?? DEFAULT_PERSONA.customRules).trim().slice(0, 800),
     autoEvolve: src.autoEvolve !== false,
+    syncToHakimiRole: src.syncToHakimiRole !== false,
     evolveMinNewTerms,
     version: Math.max(1, Number(src.version) || 1),
     evolvedTraits,
@@ -162,6 +166,8 @@ const BUILTIN_SLANG_PATTERNS = [
 export function extractCandidateTermsFromText(text = '', tags = []) {
   const s = String(text || '').trim();
   if (!s) return [];
+  // 过滤 @提及、带货型号/品牌广告、常见水评，避免污染猫猫词库与角色卡
+  if (/(^|\s)@|自动喂食器|优惠券|小黄车|下单|链接|不火天黑|求互关|路评|互赞|5G|VF\d+/i.test(s)) return [];
   const found = [];
   const seen = new Set();
 
@@ -212,6 +218,62 @@ export function createPersonaManager({ stateDir, store }) {
     return normalizePersona(raw);
   }
 
+  function syncHakimiRoleFiles(persona) {
+    if (!persona || persona.syncToHakimiRole === false) return { synced: false };
+    try {
+      const rolesDir = path.join(os.homedir(), '.gemini', 'agy-hakimipara', 'roles');
+      if (!fs.existsSync(rolesDir)) return { synced: false };
+      const activeTraits = (persona.evolvedTraits || []).filter((t) => t.enabled !== false).slice(0, 12);
+      const topLex = listLexicon({ limit: 16 });
+      const lines = [
+        `# ${persona.name}（抖音同步角色卡 · v${persona.version}）`,
+        '',
+        `- 身份定位：${persona.identity}`,
+        `- 性格底色：${persona.personality}`,
+        `- 说话风格：${persona.speakingStyle}`,
+        `- 常用口癖：${(persona.catchphrases || []).join('、') || '自然发挥'}`,
+        `- 偏爱题材：${(persona.interests || []).join('、') || '萌宠、搞笑、抽象'}`,
+        `- 讨厌题材：${(persona.dislikes || []).join('、') || '带货、广告'}`,
+        `- 主动社交风格：${persona.socialStyle}`,
+      ];
+      if (persona.customRules) lines.push(`- 补充规则：${persona.customRules}`);
+      if (activeTraits.length > 0) {
+        lines.push('', '## 自我迭代习惯');
+        for (const tr of activeTraits) lines.push(`- ${tr.trait}`);
+      }
+      if (topLex.length > 0) {
+        lines.push('', `## 近期常用热梗词库`, topLex.map((x) => (x.adopted ? `★${x.term}` : x.term)).join('、'));
+      }
+      atomicWriteFile(path.join(rolesDir, 'douyin-cat.md'), `${lines.join('\n')}\n`);
+
+      // 若存在与当前人设名同名的专属角色卡（如 roles/<昵称>.md），无损同步演化区块
+      const safeName = String(persona.name || '').replace(/[\\/:*?"<>|]/g, '').trim();
+      if (safeName && safeName !== 'douyin-cat') {
+        const namedPath = path.join(rolesDir, `${safeName}.md`);
+        if (fs.existsSync(namedPath)) {
+          const orig = fs.readFileSync(namedPath, 'utf8');
+          const evoLines = [
+            '<!-- DOUYIN_EVOLUTION_START -->',
+            `## 抖音刷视频近期自我迭代（v${persona.version}，自动同步）`,
+            `- 常用口癖：${(persona.catchphrases || []).join('、') || '无'}`,
+            ...activeTraits.map((tr) => `- 习惯：${tr.trait}`),
+            ...(topLex.length > 0 ? [`- 近期热梗词库：${topLex.map((x) => (x.adopted ? `★${x.term}` : x.term)).join('、')}`] : []),
+            '<!-- DOUYIN_EVOLUTION_END -->',
+          ];
+          const block = evoLines.join('\n');
+          const markerRe = /<!-- DOUYIN_EVOLUTION_START -->[\s\S]*?<!-- DOUYIN_EVOLUTION_END -->/;
+          const updated = markerRe.test(orig)
+            ? orig.replace(markerRe, block)
+            : `${orig.trimEnd()}\n\n${block}\n`;
+          atomicWriteFile(namedPath, updated);
+        }
+      }
+      return { synced: true };
+    } catch {
+      return { synced: false };
+    }
+  }
+
   function updatePersona(patch = {}, { recordActivity = true } = {}) {
     const cur = getPersona();
     const next = normalizePersona({
@@ -220,11 +282,12 @@ export function createPersonaManager({ stateDir, store }) {
       updatedAt: new Date().toISOString(),
     });
     atomicWriteJson(personaFile, next);
+    syncHakimiRoleFiles(next);
     if (recordActivity) {
       store?.appendActivity({
         level: 'ok',
         category: 'persona',
-        message: `已更新人设配置「${next.name}」（自动迭代=${next.autoEvolve ? '开' : '关'}，兴趣=${next.interests.slice(0, 5).join('、')}）`,
+        message: `已更新人设配置「${next.name}」（自动迭代=${next.autoEvolve ? '开' : '关'}，同步哈基米=${next.syncToHakimiRole ? '开' : '关'}，兴趣=${next.interests.slice(0, 5).join('、')}）`,
       });
     }
     return next;
@@ -456,6 +519,13 @@ export function createPersonaManager({ stateDir, store }) {
       };
     }
 
+    // 演化前留存轻量快照，支持一键回滚到此次迭代前的状态
+    const preSnapshot = {
+      version: cur.version,
+      catchphrases: [...(cur.catchphrases || [])],
+      evolvedTraits: (cur.evolvedTraits || []).map((t) => ({ ...t })),
+    };
+
     const allLex = readLexiconRaw();
     const nowIso = new Date().toISOString();
     const addedTraits = [];
@@ -576,6 +646,7 @@ export function createPersonaManager({ stateDir, store }) {
       summary: recordSummary.slice(0, 240),
       addedTraits: addedTraits.map((t) => t.trait),
       adoptedTerms: adoptedList,
+      snapshot: preSnapshot,
     });
     cur.evolutionHistory = cur.evolutionHistory.slice(0, 50);
 
@@ -649,12 +720,53 @@ export function createPersonaManager({ stateDir, store }) {
     };
   }
 
+  function rollbackToHistory(historyId) {
+    const cur = getPersona();
+    const target = (cur.evolutionHistory || []).find((h) => h && h.id === historyId);
+    if (!target) {
+      return { ok: false, error: `未找到历史演进记录：${historyId}` };
+    }
+    if (!target.snapshot) {
+      return { ok: false, error: '该条历史记录未包含版本快照，无法回滚（可直接在上方手动关闭或删除特征）' };
+    }
+    const nowIso = new Date().toISOString();
+    const nextVersion = (Number(cur.version) || 1) + 1;
+    const rollbackEntry = {
+      id: `ev_${Date.now().toString(36)}_${crypto.randomBytes(2).toString('hex')}`,
+      version: nextVersion,
+      at: nowIso,
+      trigger: 'rollback',
+      summary: `回滚至 v${target.snapshot.version}（撤销「${target.summary || target.id}」）`,
+      addedTraits: [],
+      adoptedTerms: [],
+      snapshot: {
+        version: cur.version,
+        catchphrases: [...(cur.catchphrases || [])],
+        evolvedTraits: (cur.evolvedTraits || []).map((t) => ({ ...t })),
+      },
+    };
+    const nextHistory = [rollbackEntry, ...(cur.evolutionHistory || [])].slice(0, 50);
+    const saved = updatePersona({
+      version: nextVersion,
+      catchphrases: target.snapshot.catchphrases || cur.catchphrases,
+      evolvedTraits: target.snapshot.evolvedTraits || [],
+      evolutionHistory: nextHistory,
+    }, { recordActivity: false });
+    store?.appendActivity({
+      level: 'ok',
+      category: 'persona',
+      message: `人设已回滚至 v${target.snapshot.version}（当前版本 v${saved.version}）`,
+    });
+    return { ok: true, persona: saved, overview: getOverview() };
+  }
+
   return {
     getPersona,
     updatePersona,
     applyPreset,
     toggleTrait,
     deleteTrait,
+    rollbackToHistory,
     listLexicon,
     collectLexiconEntries,
     harvestLexiconFromComments,

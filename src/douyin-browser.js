@@ -76,6 +76,8 @@ export function createDouyinBrowserBridge({ browserProfileDir, store }) {
   let context = null;
   let cdpBrowser = null;
   let activePage = null;
+  let imPage = null;
+  let imSendLock = Promise.resolve();
   let launchMode = '';
   let detectedExecutable = '';
   let lastSnapshot = null;
@@ -280,6 +282,47 @@ export function createDouyinBrowserBridge({ browserProfileDir, store }) {
     return gateState;
   }
 
+  async function ensureRecommendFeedView(page) {
+    if (!page || page.isClosed()) return;
+    try {
+      const curUrl = page.url() || '';
+      if (!/\/jingxuan(?:[/?#]|$)/i.test(curUrl)) return;
+      const hasPlayer = await page.evaluate(() => Boolean(
+        document.querySelector('[data-e2e="feed-active-video"]')
+        || document.querySelector('[data-e2e="video-desc"]'),
+      )).catch(() => false);
+      if (hasPlayer) return;
+
+      // 抖音首页常自动跳转到 /jingxuan 瀑布流，优先点击左侧导航「推荐」进入上下划全屏推荐流
+      const clicked = await page.evaluate(() => {
+        const isVis = (el) => {
+          if (!el) return false;
+          const r = el.getBoundingClientRect();
+          return r.width > 8 && r.height > 8 && r.left < 280;
+        };
+        const navs = Array.from(document.querySelectorAll('a, button, div[role="button"], span, li'));
+        for (const el of navs) {
+          if (!isVis(el)) continue;
+          const txt = (el.innerText || '').trim();
+          if (txt === '推荐') {
+            el.click();
+            return 'nav_recommend';
+          }
+        }
+        const firstCard = document.querySelector('a[href*="/video/"], [data-e2e="scroll-list"] a');
+        if (firstCard) {
+          firstCard.click();
+          return 'first_card';
+        }
+        return '';
+      }).catch(() => '');
+
+      if (clicked) {
+        await sleep(1800);
+      }
+    } catch {}
+  }
+
   async function launchBrowser({ url = DOUYIN_HOME } = {}) {
     const targetUrl = isAllowedDouyinUrl(url) ? String(url).trim() : DOUYIN_HOME;
     const cfg = store.getConfig();
@@ -304,6 +347,9 @@ export function createDouyinBrowserBridge({ browserProfileDir, store }) {
         if (url && isAllowedDouyinUrl(url) && page.url() !== targetUrl) {
           await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
           await sleep(1200);
+        }
+        if (/recommend=1|douyin\.com\/?$/i.test(targetUrl)) {
+          await ensureRecommendFeedView(page);
         }
         const gates = await inspectPageGates(page);
         return {
@@ -348,6 +394,7 @@ export function createDouyinBrowserBridge({ browserProfileDir, store }) {
       context = null;
       cdpBrowser = null;
       activePage = null;
+      imPage = null;
       gateState = {
         ...gateState,
         captchaRequired: false,
@@ -368,6 +415,9 @@ export function createDouyinBrowserBridge({ browserProfileDir, store }) {
     if (!isAllowedDouyinUrl(activePage.url()) || (url && targetUrl !== activePage.url())) {
       await activePage.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 35000 });
       await sleep(1500);
+    }
+    if (/recommend=1|douyin\.com\/?$/i.test(targetUrl)) {
+      await ensureRecommendFeedView(activePage);
     }
 
     const gates = await inspectPageGates(activePage);
@@ -475,6 +525,9 @@ export function createDouyinBrowserBridge({ browserProfileDir, store }) {
         };
       }
     }
+
+    // 如果落在了 /jingxuan 瀑布流页，自动切进推荐流全屏播放器
+    await ensureRecommendFeedView(page);
 
     // 尝试展开评论区以读取热评（仅在无验证码时点击可见评论图标）
     if (openComments) {
@@ -692,19 +745,45 @@ export function createDouyinBrowserBridge({ browserProfileDir, store }) {
     const { page } = check;
 
     try { await page.bringToFront(); } catch {}
-    // 点击视频居中偏左区域避免焦点留在评论输入框，再按 ArrowDown 切换下一条
+    const prevKey = await page.evaluate(() => {
+      const el = document.querySelector('[data-e2e="feed-active-video"] [data-e2e="video-desc"], [data-e2e="video-desc"]');
+      return (el?.innerText || '').trim().slice(0, 40);
+    }).catch(() => '');
+
+    const checkChanged = async () => {
+      if (!prevKey) return true;
+      const curKey = await page.evaluate(() => {
+        const el = document.querySelector('[data-e2e="feed-active-video"] [data-e2e="video-desc"], [data-e2e="video-desc"]');
+        return (el?.innerText || '').trim().slice(0, 40);
+      }).catch(() => '');
+      return Boolean(curKey && curKey !== prevKey);
+    };
+
     try {
       const nextBtn = page.locator('[data-e2e="video-switch-next-arrow"], .xgplayer-playswitch-next').first();
       if (await nextBtn.isVisible({ timeout: 600 }).catch(() => false)) {
-        await nextBtn.click({ timeout: 1500 });
+        await nextBtn.click({ timeout: 1500 }).catch(() => {});
       } else {
         await page.keyboard.press('ArrowDown');
       }
     } catch {
       await page.keyboard.press('ArrowDown').catch(() => {});
     }
+    await sleep(900);
 
-    await sleep(1400);
+    // 若按钮未触发切换（例如焦点在侧栏），用视口滚轮 + ArrowDown 兜底确保切到下一条
+    if (!(await checkChanged())) {
+      try {
+        await page.mouse.move(380, 380);
+        await page.mouse.wheel(0, 500);
+        await sleep(500);
+        if (!(await checkChanged())) {
+          await page.keyboard.press('ArrowDown');
+        }
+      } catch {}
+    }
+
+    await sleep(900);
     const gates = await inspectPageGates(page);
     if (gates.captchaRequired) {
       return {
@@ -1138,6 +1217,584 @@ export function createDouyinBrowserBridge({ browserProfileDir, store }) {
     };
   }
 
+  async function ensureImPage() {
+    if (!isBrowserOpen()) {
+      const launched = await launchBrowser({ url: 'https://www.douyin.com/user/self' });
+      if (!launched.ok) return { ok: false, error: launched.error || '无法启动持久化浏览器' };
+    }
+    if (!context) return { ok: false, error: '浏览器上下文未就绪' };
+    if (imPage && !imPage.isClosed()) {
+      const curUrl = imPage.url() || '';
+      if (!isAllowedDouyinUrl(curUrl)) {
+        await imPage.goto('https://www.douyin.com/user/self', { waitUntil: 'domcontentloaded', timeout: 30000 });
+        await sleep(1200);
+      }
+      return { ok: true, page: imPage };
+    }
+    imPage = await context.newPage();
+    await imPage.goto('https://www.douyin.com/user/self', { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await imPage.getByText('私信', { exact: true }).first().waitFor({ state: 'visible', timeout: 9000 }).catch(() => {});
+    await sleep(800);
+    return { ok: true, page: imPage };
+  }
+
+  async function _sendImMessageViaBrowserImpl({
+    targetType = 'private',
+    targetId = '',
+    targetName = '',
+    matchText = '',
+    text = '',
+    imagePath = '',
+    useFavoriteSticker = false,
+  } = {}) {
+    const cleanText = String(text || '').trim();
+    const cleanImg = String(imagePath || '').trim();
+    if (!cleanText && !cleanImg && !useFavoriteSticker) return { ok: false, error: '消息文本、图片或表情参数不能同时为空' };
+    let resolvedImg = '';
+    if (cleanImg) {
+      resolvedImg = path.resolve(cleanImg);
+      const ext = path.extname(resolvedImg).toLowerCase();
+      if (!['.png', '.jpg', '.jpeg', '.webp', '.gif'].includes(ext) || !fs.existsSync(resolvedImg)) {
+        return { ok: false, error: '待发送图片不存在或格式不支持（仅支持 png/jpg/jpeg/webp/gif）' };
+      }
+    }
+
+    const ensured = await ensureImPage();
+    if (!ensured.ok) return ensured;
+    const page = ensured.page;
+
+    const gates = await inspectPageGates(page);
+    if (gates.captchaRequired) {
+      return { ok: false, captchaRequired: true, error: `消息页面检测到验证码（${gates.captchaReason}），已暂停发送` };
+    }
+    if (gates.loginRequired && !gates.loggedIn) {
+      return { ok: false, loginRequired: true, error: '持久化浏览器尚未登录抖音，无法通过网页发送消息' };
+    }
+
+    // 1. 确保顶部「私信」浮层已展开
+    const isImOpen = async () => page.evaluate(() => {
+      const isVis = (el) => {
+        if (!el) return false;
+        const r = el.getBoundingClientRect();
+        return r.width > 120 && r.height > 120 && r.bottom > 0 && r.top < window.innerHeight;
+      };
+      const inputs = Array.from(document.querySelectorAll('textarea, [contenteditable="true"], [placeholder*="发送消息"]'));
+      if (inputs.some((el) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 100 && r.height > 18 && (/发送消息|输入/.test(el.getAttribute('placeholder') || '') || el.closest('[class*="im"], [class*="chat"], [class*="message"], [data-e2e*="im"]'));
+      })) return true;
+      const panels = Array.from(document.querySelectorAll('[class*="im-"], [class*="chat-"], [data-e2e*="im"], [class*="conversation"]'));
+      return panels.some((el) => isVis(el) && /私信|全部消息|发送消息|刚刚|分钟前|小时前|昨天/.test(el.innerText || ''));
+    }).catch(() => false);
+
+    if (!(await isImOpen())) {
+      // 抖音网页版右上角「私信」浮层依赖真实鼠标 hover / click 事件
+      let opened = false;
+      const entryLocators = [
+        page.locator('[data-e2e="im-entry"]').first(),
+        page.locator('[data-e2e="top-im-icon"]').first(),
+        page.locator('header').getByText('私信', { exact: true }).first(),
+        page.getByText('私信', { exact: true }).first(),
+      ];
+      for (const loc of entryLocators) {
+        if (await loc.isVisible({ timeout: 600 }).catch(() => false)) {
+          await loc.hover({ timeout: 2000 }).catch(() => {});
+          await sleep(450);
+          await loc.click({ timeout: 2000 }).catch(() => {});
+          await sleep(1400);
+          opened = true;
+          break;
+        }
+      }
+      if (!opened) {
+        return { ok: false, error: '未在抖音页面顶部找到可见的「私信」入口按钮' };
+      }
+    }
+
+    // 2. 在消息列表中精准匹配目标会话（基于头像 img / 时间戳定位会话行，兼容抖音混淆 class 名）
+    const cleanName = String(targetName || '').replace(/^抖音(?:用户|群)_\d+$/, '').trim();
+    const cleanHint = String(matchText || '')
+      .replace(/\[CQ:[^\]]+\]/g, ' ')
+      .replace(/\[分享抖音视频[^\]]*\]/g, '分享')
+      .replace(/@[^\s\u2005]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 20);
+
+    const pickRes = await page.evaluate(({ name, hint }) => {
+      const isVis = (el) => {
+        if (!el) return false;
+        const r = el.getBoundingClientRect();
+        return r.width > 120 && r.height >= 40 && r.height <= 130 && r.bottom > 0 && r.top < window.innerHeight && r.top >= 50;
+      };
+      // 抖音私信弹窗使用混淆类名，最稳定特征是：每个会话行内都包含头像 <img>，高度 44~120px，宽度 160~440px，且位于右侧弹窗区域
+      const cards = [];
+      const seen = new Set();
+      const imgs = Array.from(document.querySelectorAll('img'));
+      for (const img of imgs) {
+        const ir = img.getBoundingClientRect();
+        if (ir.width < 24 || ir.width > 72 || ir.height < 24 || ir.height > 72) continue;
+        if (ir.top < 60 || ir.bottom > window.innerHeight) continue;
+        // 向上找 1~4 层对应的会话行容器
+        let cur = img.parentElement;
+        for (let depth = 0; depth < 5 && cur; depth += 1) {
+          const r = cur.getBoundingClientRect();
+          if (r.width >= 170 && r.width <= 460 && r.height >= 44 && r.height <= 120 && r.left > window.innerWidth * 0.35) {
+            const txt = (cur.innerText || '').trim();
+            if (txt && txt.length >= 2 && txt.length <= 220 && !cur.querySelector('textarea, input, [contenteditable="true"]')) {
+              const key = `${Math.round(r.left)}:${Math.round(r.top)}`;
+              if (!seen.has(key)) {
+                seen.add(key);
+                cards.push({ el: cur, txt, top: r.top, left: r.left, area: r.width * r.height });
+              }
+              break;
+            }
+          }
+          cur = cur.parentElement;
+        }
+      }
+      // 备选：如果侧边有独立列表节点也一并纳入
+      if (cards.length === 0) {
+        const all = Array.from(document.querySelectorAll('li, div[role="listitem"], div'));
+        for (const el of all) {
+          if (!isVis(el)) continue;
+          const r = el.getBoundingClientRect();
+          if (r.width > 460 || r.left < window.innerWidth * 0.35) continue;
+          const txt = (el.innerText || '').trim();
+          if (!txt || txt.length > 180 || !/刚刚|分钟前|小时前|昨天|\d{1,2}:\d{2}/.test(txt)) continue;
+          if (el.querySelector('textarea, input, [contenteditable="true"]')) continue;
+          const key = `${Math.round(r.left)}:${Math.round(r.top)}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          cards.push({ el, txt, top: r.top, left: r.left, area: r.width * r.height });
+        }
+      }
+      cards.sort((a, b) => a.top - b.top || a.area - b.area);
+
+      const makeHit = (c, matchedBy) => {
+        const r = c.el.getBoundingClientRect();
+        return {
+          ok: true,
+          matchedBy,
+          preview: c.txt.slice(0, 60),
+          x: r.left + Math.min(90, r.width * 0.35),
+          y: r.top + r.height / 2,
+          cardLeft: r.left,
+          cardRight: r.right,
+        };
+      };
+
+      if (name) {
+        // 优先精确匹配首行昵称，避免误命中别人消息正文里提到的词
+        const hitFirstLine = cards.find((c) => {
+          const firstLine = c.txt.split(/\r?\n/)[0]?.trim() || '';
+          return firstLine === name || firstLine.includes(name);
+        });
+        if (hitFirstLine) return makeHit(hitFirstLine, 'name');
+        const hitName = cards.find((c) => c.txt.includes(name));
+        if (hitName) return makeHit(hitName, 'name');
+      }
+      if (hint && hint.length >= 2) {
+        const hitHint = cards.find((c) => c.txt.includes(hint));
+        if (hitHint) return makeHit(hitHint, 'recent_text');
+      }
+      // 有明确目标名但列表里完全没找到时，绝不乱点第一条（防止串台发错人！）
+      if (name) {
+        return { ok: false, count: cards.length, sample: cards.slice(0, 5).map((c) => c.txt.slice(0, 40)) };
+      }
+      const topConv = cards.find((c) => /刚刚|分钟前|小时前|昨天|\d{1,2}:\d{2}/.test(c.txt)) || cards[0];
+      if (topConv) return makeHit(topConv, 'top_recent');
+      return { ok: false, count: cards.length, sample: cards.slice(0, 4).map((c) => c.txt.slice(0, 40)) };
+    }, { name: cleanName, hint: cleanHint });
+
+    if (!pickRes.ok) {
+      return {
+        ok: false,
+        error: `未在抖音网页私信面板中找到匹配会话（name=${cleanName || '-'}, hint=${cleanHint || '-'}, cards=${pickRes.count || 0}）`,
+        sample: pickRes.sample || [],
+      };
+    }
+
+    // 3. 点击目标会话 -> 找到聊天输入框（确定聊天窗口真实水平范围 [chatLeft, chatRight]）-> 强校验聊天窗口顶部标题必须包含目标昵称（防串台铁律！）
+    const findChatInputBox = async () => page.evaluate(() => {
+      const pickVisBox = (el) => {
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        if (r.width < 60 || r.height < 14 || r.bottom <= 0 || r.top >= window.innerHeight) return null;
+        return {
+          x: r.left + Math.min(r.width / 2, 120),
+          y: r.top + r.height / 2,
+          left: r.left,
+          right: r.right,
+          top: r.top,
+          bottom: r.bottom,
+          tag: el.tagName,
+          w: Math.round(r.width),
+          h: Math.round(r.height),
+        };
+      };
+      const editables = Array.from(document.querySelectorAll('div[contenteditable="true"], textarea, [role="textbox"]'))
+        .map((el) => ({ el, box: pickVisBox(el) }))
+        .filter((x) => x.box && x.box.y > window.innerHeight * 0.4);
+      if (editables.length > 0) {
+        editables.sort((a, b) => b.box.y - a.box.y || b.box.x - a.box.x);
+        return { found: 'editable', ...editables[0].box };
+      }
+      const allNodes = Array.from(document.querySelectorAll('div, span, p, textarea, input'));
+      for (const el of allNodes.reverse()) {
+        const ph = (el.getAttribute && (el.getAttribute('placeholder') || el.getAttribute('data-placeholder'))) || '';
+        const txt = (el.innerText || '').trim();
+        if (ph.includes('发送消息') || txt === '发送消息') {
+          const box = pickVisBox(el);
+          if (box && box.y > window.innerHeight * 0.4) {
+            return { found: 'placeholder_text', ...box };
+          }
+        }
+      }
+      return { found: '', url: window.location.href };
+    });
+
+    const verifyChatHeaderMatches = async (expectedName, box) => {
+      if (!expectedName || !box || !box.found) return { matched: !expectedName, header: '' };
+      return page.evaluate(({ name, bLeft, bRight, maxTop, cardLeft, cardRight }) => {
+        // 严格把会话列表所在的 X 坐标区间剔除，绝不允许越界扫到会话列表里的名字！
+        const listIsOnRight = Number.isFinite(cardLeft) && cardLeft >= bRight - 40;
+        const listIsOnLeft = Number.isFinite(cardRight) && cardRight <= bLeft + 40;
+        const cLeft = listIsOnLeft ? (cardRight + 8) : Math.max(0, bLeft - 50);
+        const cRight = listIsOnRight ? (cardLeft - 8) : (bRight + 120);
+
+        const nodes = Array.from(document.querySelectorAll('div, span, p, a, h1, h2, h3'));
+        const headers = [];
+        for (const el of nodes) {
+          const r = el.getBoundingClientRect();
+          if (r.width < 12 || r.height < 12 || r.height > 48) continue;
+          if (r.top < 40 || r.top > maxTop) continue;
+          // 必须完全落在纯聊天窗口的 X 区间内
+          if (r.left < cLeft || r.right > cRight) continue;
+          const t = (el.innerText || '').trim();
+          if (!t || t.length > 48 || /\r?\n/.test(t)) continue;
+          if (/刚刚|分钟前|小时前|昨天|\d{1,2}:\d{2}/.test(t)) continue;
+          if (t === name || t.includes(name)) {
+            return { matched: true, header: t, bounds: [Math.round(cLeft), Math.round(cRight)] };
+          }
+          if (headers.length < 6) headers.push(t);
+        }
+        return { matched: false, header: headers.join(' | '), bounds: [Math.round(cLeft), Math.round(cRight)] };
+      }, {
+        name: expectedName,
+        bLeft: box.left,
+        bRight: box.right,
+        maxTop: Math.min(260, box.top - 120),
+        cardLeft: Number(pickRes.cardLeft),
+        cardRight: Number(pickRes.cardRight),
+      }).catch(() => ({ matched: false, header: '' }));
+    };
+
+    // 先检查当前已经打开的聊天窗口是否恰好就是目标好友（是则免切；不是则确保关掉可能遮挡的浮层再切换）
+    let inputBox = await findChatInputBox();
+    let headerCheck = inputBox.found ? await verifyChatHeaderMatches(cleanName, inputBox) : { matched: false, header: '' };
+    if (!inputBox.found || !headerCheck.matched) {
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        if (attempt === 1) {
+          // 若第一次点击被表情浮层吃掉，先点一次顶部空白/按 Escape 收起浮层再重点击卡片
+          await page.keyboard.press('Escape').catch(() => {});
+          await sleep(250);
+        }
+        if (Number.isFinite(pickRes.x) && Number.isFinite(pickRes.y)) {
+          await page.mouse.click(pickRes.x, pickRes.y);
+          await sleep(attempt === 0 ? 1000 : 1300);
+        }
+        inputBox = await findChatInputBox();
+        if (inputBox.found) {
+          headerCheck = await verifyChatHeaderMatches(cleanName, inputBox);
+          if (headerCheck.matched) break;
+        }
+      }
+    }
+
+    if (!inputBox.found) {
+      return { ok: false, error: `已点击会话（${pickRes.preview || pickRes.matchedBy}），但未找到聊天窗口内可见的「发送消息」输入框`, debug: { pickRes, inputBox } };
+    }
+    if (!headerCheck.matched) {
+      return {
+        ok: false,
+        error: `防串台拦截：点击「${cleanName}」3 次后聊天窗口标题仍未切换成功（当前纯聊天区标题：${headerCheck.header || '未检测到'}），已坚决中止发送`,
+      };
+    }
+
+    const listIsOnRight = Number.isFinite(pickRes.cardLeft) && pickRes.cardLeft >= inputBox.right - 40;
+    const listIsOnLeft = Number.isFinite(pickRes.cardRight) && pickRes.cardRight <= inputBox.left + 40;
+    const chatMinLeft = listIsOnLeft ? (pickRes.cardRight + 8) : Math.max(0, inputBox.left - 50);
+    const chatMaxRight = listIsOnRight ? (pickRes.cardLeft - 8) : (inputBox.right + 160);
+
+    let sentText = '';
+    if (cleanText) {
+      await page.mouse.click(inputBox.x, inputBox.y);
+      await sleep(220);
+      sentText = cleanText.replace(/\r?\n+/g, ' ').trim();
+      await page.keyboard.insertText(sentText);
+      await sleep(260);
+      await page.keyboard.press('Enter');
+      await sleep(900);
+
+      await page.evaluate(({ iy, minLeft, maxRight }) => {
+        const btns = Array.from(document.querySelectorAll('button, [role="button"], span[class*="send"], div[class*="send"], svg'));
+        for (const b of btns.reverse()) {
+          const r = b.getBoundingClientRect();
+          if (r.width < 14 || r.height < 14 || r.left < minLeft || r.right > maxRight) continue;
+          if (Math.abs((r.top + r.height / 2) - iy) > 60) continue;
+          const t = (b.innerText || b.getAttribute?.('aria-label') || '').trim();
+          if (t === '发送') {
+            b.click();
+            return true;
+          }
+        }
+        return false;
+      }, { iy: inputBox.y, minLeft: chatMinLeft, maxRight: chatMaxRight }).catch(() => {});
+      await sleep(500);
+    }
+
+    let imageSentVia = '';
+    if (useFavoriteSticker || resolvedImg) {
+      const countChatImgs = async () => page.evaluate(({ minLeft, maxRight, maxBottom }) => {
+        return Array.from(document.querySelectorAll('img')).filter((img) => {
+          const r = img.getBoundingClientRect();
+          return r.left >= minLeft && r.right <= maxRight && r.top >= 80 && r.bottom <= maxBottom && r.width >= 36 && r.height >= 36;
+        }).length;
+      }, { minLeft: chatMinLeft, maxRight: chatMaxRight, maxBottom: inputBox.top + 10 }).catch(() => 0);
+
+      const beforeImgs = await countChatImgs();
+
+      // 定位输入框同行右侧的 3 个图标按钮：[0]=文件夹传图, [1]=笑脸表情, [2]=红色发送箭头
+      const iconBtns = await page.evaluate(({ iy, minLeft, maxRight, iright }) => {
+        const cands = [];
+        const seen = new Set();
+        const els = Array.from(document.querySelectorAll('button, [role="button"], label, span, div, svg'));
+        for (const el of els) {
+          const r = el.getBoundingClientRect();
+          if (r.width < 14 || r.width > 48 || r.height < 14 || r.height > 48) continue;
+          if (r.left < minLeft || r.right > maxRight) continue;
+          if (Math.abs((r.top + r.height / 2) - iy) > 42) continue;
+          if (r.left < iright - 120) continue;
+          const key = `${Math.round(r.left / 10)}:${Math.round(r.top / 10)}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          cands.push({ x: r.left + r.width / 2, y: r.top + r.height / 2, left: r.left, tag: el.tagName });
+        }
+        cands.sort((a, b) => a.left - b.left);
+        return cands.slice(0, 4);
+      }, { iy: inputBox.y, minLeft: chatMinLeft, maxRight: chatMaxRight, iright: inputBox.right || (inputBox.x + 200) });
+
+      // 优先方式 0：抖音原生「笑脸 😊 → 爱心 ❤️ 收藏表情面板」直发（0 上传、不卡发送中！）
+      if (useFavoriteSticker && iconBtns.length >= 2) {
+        const emojiBtn = iconBtns.length >= 3 ? iconBtns[iconBtns.length - 2] : iconBtns[1];
+        await page.mouse.click(emojiBtn.x, emojiBtn.y);
+        await sleep(900);
+
+        // 点击表情面板底部的第 3 个图标标签（爱心 ❤️ 收藏表情）
+        const heartTab = await page.evaluate(({ minLeft, maxRight, iTop }) => {
+          const tabs = [];
+          const seen = new Set();
+          const els = Array.from(document.querySelectorAll('button, [role="button"], div, span, svg'));
+          for (const el of els) {
+            const r = el.getBoundingClientRect();
+            if (r.width < 16 || r.width > 64 || r.height < 16 || r.height > 54) continue;
+            if (r.left < minLeft || r.right > maxRight) continue;
+            // 底部 tab 栏位于输入框正上方 15~90px 处
+            if (r.bottom > iTop - 4 || r.top < iTop - 105) continue;
+            const key = `${Math.round(r.left / 14)}:${Math.round(r.top / 14)}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            tabs.push({ x: r.left + r.width / 2, y: r.top + r.height / 2, left: r.left });
+          }
+          tabs.sort((a, b) => a.left - b.left);
+          // 顺序：[双笑脸, 普通表情, 爱心收藏, GIF] -> 第 3 个（索引 2）就是爱心收藏
+          return tabs.length >= 3 ? tabs[2] : null;
+        }, { minLeft: chatMinLeft, maxRight: chatMaxRight, iTop: inputBox.top }).catch(() => null);
+
+        if (heartTab) {
+          await page.mouse.click(heartTab.x, heartTab.y);
+          await sleep(850);
+        }
+
+        // 从收藏表情面板里挑选一张表情直接点击发出
+        const stickerPick = await page.evaluate(({ minLeft, maxRight, iTop }) => {
+          const items = [];
+          const seen = new Set();
+          const imgs = Array.from(document.querySelectorAll('img'));
+          for (const img of imgs) {
+            const r = img.getBoundingClientRect();
+            if (r.width < 32 || r.width > 130 || r.height < 32 || r.height > 130) continue;
+            if (r.left < minLeft || r.right > maxRight) continue;
+            // 收藏表情网格位于输入框上方 80~420px 的浮层内
+            if (r.bottom > iTop - 55 || r.top < iTop - 430) continue;
+            const key = `${Math.round(r.left / 12)}:${Math.round(r.top / 12)}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            items.push({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+          }
+          if (items.length === 0) return null;
+          const idx = Math.floor(Math.random() * Math.min(items.length, 10));
+          return { ...items[idx], total: items.length, idx };
+        }, { minLeft: chatMinLeft, maxRight: chatMaxRight, iTop: inputBox.top }).catch(() => null);
+
+        if (stickerPick) {
+          await page.mouse.click(stickerPick.x, stickerPick.y);
+          await sleep(700);
+          // 发完表情立刻收起表情浮层，避免遮挡后续切换会话点击
+          await page.mouse.click(emojiBtn.x, emojiBtn.y).catch(() => {});
+          await sleep(400);
+          imageSentVia = `favorite_sticker#${stickerPick.idx + 1}/${stickerPick.total}`;
+        }
+      }
+
+      // 方式 A（本地图片上传兜底）：定位输入框同行右侧的「文件夹/上传图片」图标按钮并拦截 filechooser
+      if (!imageSentVia && resolvedImg) {
+        for (const btn of iconBtns) {
+          try {
+            const chooserPromise = page.waitForEvent('filechooser', { timeout: 1400 });
+            await page.mouse.click(btn.x, btn.y);
+            const chooser = await chooserPromise;
+            await chooser.setFiles(resolvedImg);
+            imageSentVia = 'chat_filechooser';
+            break;
+          } catch {}
+        }
+
+        if (!imageSentVia) {
+          const localInputIdx = await page.evaluate(({ minLeft, maxRight, iy }) => {
+            const all = Array.from(document.querySelectorAll('input[type="file"]'));
+            for (let i = all.length - 1; i >= 0; i -= 1) {
+              const inp = all[i];
+              const parent = inp.parentElement;
+              if (!parent) continue;
+              const r = parent.getBoundingClientRect();
+              if (r.left >= minLeft && r.right <= maxRight && Math.abs((r.top + r.height / 2) - iy) < 160) {
+                return i;
+              }
+            }
+            return -1;
+          }, { minLeft: chatMinLeft, maxRight: chatMaxRight, iy: inputBox.y }).catch(() => -1);
+
+          if (localInputIdx >= 0) {
+            try {
+              await page.locator('input[type="file"]').nth(localInputIdx).setInputFiles(resolvedImg, { timeout: 3000 });
+              imageSentVia = 'chat_local_input';
+            } catch {}
+          }
+        }
+
+        if (!imageSentVia) {
+          try {
+            await page.mouse.click(inputBox.x, inputBox.y);
+            await sleep(180);
+            const b64 = fs.readFileSync(resolvedImg).toString('base64');
+            const ext = path.extname(resolvedImg).toLowerCase();
+            const mimeMap = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif' };
+            const mime = mimeMap[ext] || 'image/png';
+            const fname = path.basename(resolvedImg);
+            const pasted = await page.evaluate(({ base64, mimeType, fileName }) => {
+              const bin = atob(base64);
+              const arr = new Uint8Array(bin.length);
+              for (let i = 0; i < bin.length; i += 1) arr[i] = bin.charCodeAt(i);
+              const file = new File([arr], fileName, { type: mimeType });
+              const dt = new DataTransfer();
+              dt.items.add(file);
+              const target = document.activeElement || document.querySelector('div[contenteditable="true"], textarea');
+              if (!target) return false;
+              const ev = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true });
+              target.dispatchEvent(ev);
+              return true;
+            }, { base64: b64, mimeType: mime, fileName: fname });
+            if (pasted) imageSentVia = 'clipboard_paste';
+          } catch {}
+        }
+
+        if (!imageSentVia) {
+          return { ok: false, error: '未能在私信聊天框内触发图片选择或粘贴', debug: { iconBtns } };
+        }
+
+        await sleep(1400);
+        const clickedConfirm = await page.evaluate(({ minLeft, maxRight }) => {
+          const btns = Array.from(document.querySelectorAll('button, [role="button"], div, span'));
+          for (const b of btns.reverse()) {
+            const r = b.getBoundingClientRect();
+            if (r.width < 28 || r.height < 20 || r.width > 180 || r.height > 60) continue;
+            if (r.left < minLeft - 80 || r.right > maxRight + 80) continue;
+            const t = (b.innerText || '').trim();
+            if (t === '发送' || t === '确定发送' || /^发送\(\d+\)$/.test(t)) {
+              b.click();
+              return t;
+            }
+          }
+          return '';
+        }, { minLeft: chatMinLeft, maxRight: chatMaxRight }).catch(() => '');
+        if (!clickedConfirm) {
+          if (iconBtns.length > 0) {
+            const sendArrow = iconBtns[iconBtns.length - 1];
+            await page.mouse.click(sendArrow.x, sendArrow.y).catch(() => {});
+            await sleep(450);
+          }
+          await page.mouse.click(inputBox.x, inputBox.y).catch(() => {});
+          await sleep(150);
+          await page.keyboard.press('Enter').catch(() => {});
+        }
+        for (let w = 0; w < 8; w += 1) {
+          await sleep(1000);
+          const stillSending = await page.evaluate(({ minLeft, maxRight }) => {
+            return Array.from(document.querySelectorAll('div, span')).some((el) => {
+              const r = el.getBoundingClientRect();
+              if (r.width <= 0 || r.height <= 0 || r.left < minLeft || r.right > maxRight) return false;
+              return (el.innerText || '').trim() === '发送中';
+            });
+          }, { minLeft: chatMinLeft, maxRight: chatMaxRight }).catch(() => false);
+          if (!stillSending && w >= 1) break;
+        }
+
+        const afterImgs = await countChatImgs();
+        if (afterImgs <= beforeImgs) {
+          return {
+            ok: false,
+            error: `已触发聊天框传图（${imageSentVia}），但未检测到聊天记录区新增图片气泡（before=${beforeImgs}, after=${afterImgs}）`,
+            debug: { imageSentVia, clickedConfirm, iconBtns, beforeImgs, afterImgs },
+          };
+        }
+      }
+      if (!imageSentVia) {
+        return { ok: false, error: '未能在抖音收藏表情面板找到可点击的收藏表情' };
+      }
+    }
+
+    const postGates = await inspectPageGates(page);
+    if (postGates.captchaRequired) {
+      return { ok: false, captchaRequired: true, error: `发送私信后触发验证码（${postGates.captchaReason}）` };
+    }
+
+    const summaryText = [sentText, imageSentVia ? `[图片:${imageSentVia}]` : ''].filter(Boolean).join(' ');
+    store.appendActivity({
+      level: 'ok',
+      category: 'social',
+      message: `已通过持久化 Edge 网页发送${targetType === 'group' ? '群聊' : '私聊'}：${summaryText.slice(0, 48)}`,
+      detail: `匹配方式=${pickRes.matchedBy} | 会话=${pickRes.preview || targetName || targetId}`,
+    });
+
+    return {
+      ok: true,
+      sent: true,
+      via: 'persistent_browser',
+      matchedBy: pickRes.matchedBy,
+      preview: pickRes.preview || '',
+      text: sentText,
+      imageSentVia,
+    };
+  }
+
+  function sendImMessageViaBrowser(opts = {}) {
+    const run = imSendLock.then(() => _sendImMessageViaBrowserImpl(opts));
+    imSendLock = run.catch(() => {});
+    return run;
+  }
+
   return {
     isBrowserOpen,
     launchBrowser,
@@ -1148,5 +1805,6 @@ export function createDouyinBrowserBridge({ browserProfileDir, store }) {
     searchVideos,
     interactCurrentVideo,
     postCommentInBrowser,
+    sendImMessageViaBrowser,
   };
 }

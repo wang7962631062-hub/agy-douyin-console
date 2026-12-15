@@ -131,10 +131,10 @@ export function createDouyinBridgeServer({ dataDir = resolveDataDir(), portOverr
   const paths = ensureRuntimeInitialized(dataDir);
   const store = createConsoleStore({ dataDir: paths.dataDir, stateDir: paths.stateDir });
   const browser = createDouyinBrowserBridge({ browserProfileDir: paths.browserProfileDir, store });
-  const persona = createPersonaManager({ stateDir: paths.stateDir, store });
-  const social = createSocialManager({ stateDir: paths.stateDir, store });
-  const roam = createRoamManager({ stateDir: paths.stateDir, store, browser, persona, social });
   const dyonebot = createDyonebotManager({ store });
+  const persona = createPersonaManager({ stateDir: paths.stateDir, store });
+  const social = createSocialManager({ stateDir: paths.stateDir, store, dyonebot });
+  const roam = createRoamManager({ stateDir: paths.stateDir, store, browser, persona, social });
   const consoleToken = paths.consoleToken;
   const initialCfg = store.getConfig();
   const listenPort = Number(portOverride) > 0 ? Number(portOverride) : initialCfg.consolePort;
@@ -520,7 +520,11 @@ export function createDouyinBridgeServer({ dataDir = resolveDataDir(), portOverr
             browserMode,
             socialOnly,
             run,
-            prompt: roam.buildRoamPrompt(run, cfg, { personaPrompt, socialSummary }),
+            prompt: roam.buildRoamPrompt(run, cfg, {
+              personaPrompt,
+              socialSummary,
+              tastesHint: social.renderTastesHintBlock(),
+            }),
             budget: {
               durationMin: run.durationMin,
               deadlineAt: run.deadlineAt,
@@ -632,6 +636,28 @@ export function createDouyinBridgeServer({ dataDir = resolveDataDir(), portOverr
           return;
         }
 
+        if (req.method === 'POST' && pathname === '/api/roam/progress') {
+          const body = await readJsonBody(req);
+          const roamStatus = roam.recordProgress({
+            incrementVideos: Math.max(0, Number(body?.videosDelta) || 0),
+            incrementSkipped: Math.max(0, Number(body?.skippedDelta) || 0),
+            incrementLikes: Math.max(0, Number(body?.likesDelta) || 0),
+            incrementFavorites: Math.max(0, Number(body?.favoritesDelta) || 0),
+            incrementComments: Math.max(0, Number(body?.commentsDelta) || 0),
+            incrementShares: Math.max(0, Number(body?.sharesDelta) || 0),
+          });
+          if (body?.note || body?.videoTitle || body?.commentText) {
+            store.appendActivity({
+              level: 'info',
+              category: 'roam',
+              message: String(body?.note || `放风进度：${body?.videoTitle || '浏览更新'}`).slice(0, 140),
+              detail: String(body?.commentText || body?.videoUrl || '').slice(0, 200),
+            });
+          }
+          sendJson({ ok: true, roamStatus, shouldStop: Boolean(roamStatus?.state !== 'running') });
+          return;
+        }
+
         if (req.method === 'POST' && pathname === '/api/browser/read') {
           const body = await readJsonBody(req);
           const result = await browser.readCurrentVideo({
@@ -669,6 +695,32 @@ export function createDouyinBridgeServer({ dataDir = resolveDataDir(), portOverr
           const result = await browser.searchVideos({
             keyword: body?.keyword,
             limit: body?.limit ?? 10,
+          });
+          sendJson(result, result.ok ? 200 : (result.captchaRequired ? 423 : 400));
+          return;
+        }
+
+        if (req.method === 'POST' && pathname === '/api/browser/send-im') {
+          const body = await readJsonBody(req);
+          const text = String(body?.text ?? body?.message ?? '').trim();
+          const imagePath = String(body?.imagePath ?? body?.image_path ?? '').trim();
+          const useFavoriteSticker = Boolean(body?.useFavoriteSticker ?? body?.use_favorite_sticker);
+          if (!text && !imagePath && !useFavoriteSticker) {
+            sendJson({ ok: false, error: '消息正文、图片与收藏表情不能同时为空' }, 400);
+            return;
+          }
+          if (text && SENSITIVE_RE.test(text)) {
+            sendJson({ ok: false, error: '安全审计拦截：消息包含疑似敏感路径或凭据' }, 403);
+            return;
+          }
+          const result = await browser.sendImMessageViaBrowser({
+            targetType: body?.targetType === 'group' ? 'group' : 'private',
+            targetId: String(body?.targetId || ''),
+            targetName: String(body?.targetName || ''),
+            matchText: String(body?.matchText || ''),
+            text,
+            imagePath,
+            useFavoriteSticker,
           });
           sendJson(result, result.ok ? 200 : (result.captchaRequired ? 423 : 400));
           return;
@@ -807,12 +859,101 @@ export function createDouyinBridgeServer({ dataDir = resolveDataDir(), portOverr
           const cur = store.getConfig();
           const nextSocial = normalizeSocialConfig({ ...cur.social, ...incoming });
           const next = store.updateConfig({ social: nextSocial });
+          let hakimiSync = null;
+          if (body?.syncHakimi !== false) {
+            hakimiSync = await social.syncHakimiWhitelist();
+          }
           store.appendActivity({
             level: 'ok',
             category: 'social',
             message: `已保存主动社交配置（主动发言=${nextSocial.proactiveEnabled ? '开' : '关'}，自动分享=${nextSocial.allowShareVideos ? '开' : '关'}，每日上限=${nextSocial.dailyProactiveLimit}，单对象冷却=${nextSocial.cooldownMinutesPerTarget}分）`,
           });
-          sendJson({ ok: true, config: next, social: social.getSocialSummary() });
+          sendJson({ ok: true, config: next, social: social.getSocialSummary(), hakimiSync });
+          return;
+        }
+
+        if (req.method === 'POST' && pathname === '/api/social/sync-friends') {
+          if (isAgentCall) {
+            sendJson({ ok: false, error: '一键拉取抖音好友请由主人在控制台触发' }, 403);
+            return;
+          }
+          const body = await readJsonBody(req);
+          const syncRes = await dyonebot.syncFriends({ maxCount: body?.maxCount ?? 200 });
+          if (!syncRes?.ok) {
+            sendJson({ ok: false, error: syncRes?.error || '拉取抖音好友失败' }, 400);
+            return;
+          }
+          const imported = social.importSyncedFriends(syncRes.friends || []);
+          const contacts = await social.listContacts();
+          sendJson({ ok: true, imported: imported.imported, total: (syncRes.friends || []).length, contacts });
+          return;
+        }
+
+        if (req.method === 'POST' && pathname === '/api/social/resolve') {
+          if (isAgentCall) {
+            sendJson({ ok: false, error: '解析添加抖音好友请由主人在控制台触发' }, 403);
+            return;
+          }
+          const body = await readJsonBody(req);
+          const query = String(body?.query || '').trim();
+          const resObj = await dyonebot.resolveFriend(query);
+          if (!resObj?.ok) {
+            sendJson({ ok: false, error: resObj?.error || '未找到对应抖音用户' }, 400);
+            return;
+          }
+          const u = resObj.user || resObj;
+          const uid = String(u.uid || u.user_id || '').trim();
+          if (uid && body?.autoSave !== false) {
+            social.upsertContactNote({
+              targetType: 'private',
+              targetId: uid,
+              nickname: String(body?.nickname || u.nickname || '').trim(),
+              relation: String(body?.relation || '').trim(),
+              tastes: body?.tastes,
+              douyinId: String(u.douyin_id || u.douyinId || '').trim(),
+              isMutual: Boolean(u.is_mutual || u.isMutual),
+              select: body?.select !== undefined ? Boolean(body.select) : true,
+            });
+            if (body?.syncHakimi !== false) {
+              await social.syncHakimiWhitelist();
+            }
+          }
+          const contacts = await social.listContacts();
+          sendJson({ ok: true, user: u, contacts });
+          return;
+        }
+
+        if (req.method === 'POST' && pathname === '/api/social/contact-note') {
+          if (isAgentCall) {
+            sendJson({ ok: false, error: '编辑好友口味备注仅控制台管理员可用' }, 403);
+            return;
+          }
+          const body = await readJsonBody(req);
+          const r = social.upsertContactNote({
+            targetType: body?.targetType || 'private',
+            targetId: body?.targetId || '',
+            nickname: body?.nickname || '',
+            relation: body?.relation || '',
+            tastes: body?.tastes,
+            douyinId: body?.douyinId || '',
+            select: body?.select,
+          });
+          if (!r.ok) {
+            sendJson(r, 400);
+            return;
+          }
+          const contacts = await social.listContacts();
+          sendJson({ ok: true, note: r.note, contacts });
+          return;
+        }
+
+        if (req.method === 'POST' && pathname === '/api/social/sync-hakimi') {
+          if (isAgentCall) {
+            sendJson({ ok: false, error: '同步哈基米白名单仅控制台管理员可用' }, 403);
+            return;
+          }
+          const r = await social.syncHakimiWhitelist();
+          sendJson(r, r.ok ? 200 : 400);
           return;
         }
 
@@ -907,6 +1048,17 @@ export function createDouyinBridgeServer({ dataDir = resolveDataDir(), portOverr
             force: !isAgentCall && Boolean(body?.force !== false),
           });
           sendJson({ ...r, overview: persona.getOverview() }, r.ok ? 200 : 403);
+          return;
+        }
+
+        if (req.method === 'POST' && pathname === '/api/persona/rollback') {
+          if (isAgentCall) {
+            sendJson({ ok: false, error: '回滚人设历史版本仅控制台管理员可用' }, 403);
+            return;
+          }
+          const body = await readJsonBody(req);
+          const r = persona.rollbackToHistory(String(body?.historyId || '').trim());
+          sendJson(r, r.ok ? 200 : 400);
           return;
         }
 

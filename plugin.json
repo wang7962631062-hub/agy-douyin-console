@@ -1,7 +1,7 @@
 {
   "name": "agy-douyin-console",
   "displayName": "AGY抖音猫猫控制台",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "author": "Antigravity User",
   "description": "AGY抖音猫猫控制台：支持主动读取好友/群聊并搭话、刷抖音挑食划走与点赞收藏评论、好玩视频主动分享给好友/群聊、主动爬取收集词库与自我迭代人设，以及用户自由设定人设。",
   "logo": "assets/logo.svg",

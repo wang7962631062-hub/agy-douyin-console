@@ -844,7 +844,10 @@
           <h3 class="card-title">💬 主动找好友 & 群聊说话 · 好玩视频主动分享</h3>
           <div class="card-sub">读取抖音好友和群聊列表，在安全冷却与勿扰时段保护下主动搭话、把爆笑/萌宠视频安利给熟人</div>
         </div>
-        <button id="btn-reload-contacts" class="btn sm">↻ 重新拉取好友与群聊</button>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button id="btn-sync-dy-friends" class="btn ok sm">🔄 一键拉取抖音好友</button>
+          <button id="btn-reload-contacts" class="btn sm">↻ 刷新列表</button>
+        </div>
       </div>
 
       <div class="grid-2" style="margin-bottom:10px;">
@@ -919,9 +922,20 @@
 
       <div class="btn-row">
         <button id="btn-save-social" class="btn primary">💾 保存主动社交策略与勾选名单</button>
+        <button id="btn-sync-hakimi-wl" class="btn sm">⚡ 同步白名单至哈基米</button>
         <span id="soc-contacts-status" class="pill">点击右侧刷新读取联系人</span>
       </div>
       <div id="soc-contacts-warning" class="dy-error-box"></div>
+
+      <div style="margin-top:12px;padding-top:12px;border-top:1px dashed var(--border);">
+        <div class="form-label" style="margin-bottom:6px;">➕ 按抖音号 / 主页链接 / 昵称解析添加好友并备注口味</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input id="resolve-query" class="input" style="flex:1.4;min-width:170px;" type="text" placeholder="抖音号 / 主页链接 / UID / 昵称">
+          <input id="resolve-relation" class="input" style="flex:0.8;min-width:110px;" type="text" placeholder="关系（如 主人/损友）">
+          <input id="resolve-tastes" class="input" style="flex:1.2;min-width:150px;" type="text" placeholder="TA 爱看什么（如 猫猫, 搞笑, 科技）">
+          <button id="btn-resolve-friend" class="btn ok sm">🔍 解析并添加</button>
+        </div>
+      </div>
     </div>
 
     <div class="grid-2">
@@ -1056,10 +1070,21 @@
       <div class="form-row">
         <div>
           <div class="form-label">🧬 开启人设自我迭代（autoEvolve）</div>
-          <div class="form-desc">允许猫猫根据主动爬取收集的热词库与刷视频见闻，自动吸收新口癖并微调表达习惯（可随时在下方审删）</div>
+          <div class="form-desc">允许猫猫根据主动爬取收集的热词库与刷视频见闻，自动吸收新口癖并微调表达习惯（可随时在下方审删或回滚）</div>
         </div>
         <label class="switch">
           <input id="ps-auto-evolve" type="checkbox" checked>
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="form-row">
+        <div>
+          <div class="form-label">🔗 同步人设与自我迭代至 AGY哈基米角色卡</div>
+          <div class="form-desc">开启后自动同步到 ~/.gemini/agy-hakimipara/roles/，让回复私信/群聊与刷抖音共用同一个成长灵魂</div>
+        </div>
+        <label class="switch">
+          <input id="ps-sync-hakimi" type="checkbox" checked>
           <span class="slider"></span>
         </label>
       </div>
@@ -1608,15 +1633,23 @@
           : '<span class="pill ok" style="padding:1px 7px;font-size:11px;">可主动聊</span>';
         var hKey = 'private:' + f.userId;
         var drawer = state.openHistoryKey === hKey ? renderHistoryDrawer(state.historyCache[hKey]) : '';
+        var tasteLine = (f.relation || (f.tastes && f.tastes.length))
+          ? '<div style="font-size:11.5px;color:var(--cyan);">' +
+              (f.relation ? '🏷 ' + esc(f.relation) : '') +
+              (f.tastes && f.tastes.length ? (f.relation ? ' · ' : '') + '爱看：' + esc(f.tastes.join('、')) : '') +
+            '</div>'
+          : '';
         return '<div class="contact-row">' +
           '<div class="contact-left">' +
             '<input type="checkbox" data-pick-friend="' + esc(f.userId) + '" ' + checked + '>' +
             '<div>' +
-              '<div><b>' + esc(f.nickname) + '</b> <code style="font-size:11px;color:var(--muted);">' + esc(f.userId) + '</code> ' + coolPill + '</div>' +
+              '<div><b>' + esc(f.nickname) + '</b> <code style="font-size:11px;color:var(--muted);">' + esc(f.userId) + '</code> ' + (f.isMutual ? '<span class="pill cyan" style="padding:1px 6px;font-size:10.5px;">互关</span> ' : '') + coolPill + '</div>' +
+              tasteLine +
               (f.lastMessage ? '<div style="font-size:12px;color:var(--text-secondary);">最近：' + esc(f.lastMessage) + '</div>' : '') +
             '</div>' +
           '</div>' +
-          '<div style="display:flex;gap:6px;">' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+            '<button class="btn sm" data-edit-taste="private:' + esc(f.userId) + '" data-nick="' + esc(f.nickname) + '" data-rel="' + esc(f.relation || '') + '" data-tastes="' + esc((f.tastes || []).join(', ')) + '">备注口味</button>' +
             '<button class="btn sm" data-view-hist="private:' + esc(f.userId) + '">看记录</button>' +
             '<button class="btn sm ok" data-fill-target="private:' + esc(f.userId) + '">选TA聊</button>' +
           '</div>' +
@@ -1636,15 +1669,23 @@
           : '<span class="pill ok" style="padding:1px 7px;font-size:11px;">可冒泡</span>';
         var hKey = 'group:' + g.groupId;
         var drawer = state.openHistoryKey === hKey ? renderHistoryDrawer(state.historyCache[hKey]) : '';
+        var gTasteLine = (g.relation || (g.tastes && g.tastes.length))
+          ? '<div style="font-size:11.5px;color:var(--cyan);">' +
+              (g.relation ? '🏷 ' + esc(g.relation) : '') +
+              (g.tastes && g.tastes.length ? (g.relation ? ' · ' : '') + '爱看：' + esc(g.tastes.join('、')) : '') +
+            '</div>'
+          : '';
         return '<div class="contact-row">' +
           '<div class="contact-left">' +
             '<input type="checkbox" data-pick-group="' + esc(g.groupId) + '" ' + checked + '>' +
             '<div>' +
               '<div><b>' + esc(g.groupName) + '</b> <span style="font-size:11.5px;color:var(--muted);">(' + (g.memberCount || 0) + '人 · ' + esc(g.groupId) + ')</span> ' + coolPill + '</div>' +
+              gTasteLine +
               (g.lastMessage ? '<div style="font-size:12px;color:var(--text-secondary);">最近：' + esc(g.lastMessage) + '</div>' : '') +
             '</div>' +
           '</div>' +
-          '<div style="display:flex;gap:6px;">' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+            '<button class="btn sm" data-edit-taste="group:' + esc(g.groupId) + '" data-nick="' + esc(g.groupName) + '" data-rel="' + esc(g.relation || '') + '" data-tastes="' + esc((g.tastes || []).join(', ')) + '">备注口味</button>' +
             '<button class="btn sm" data-view-hist="group:' + esc(g.groupId) + '">看群聊</button>' +
             '<button class="btn sm ok" data-fill-target="group:' + esc(g.groupId) + '">选群聊</button>' +
           '</div>' +
@@ -1715,6 +1756,8 @@
       document.getElementById('ps-dislikes').value = (p.dislikes || []).join(', ');
       document.getElementById('ps-rules').value = p.customRules || '';
       document.getElementById('ps-auto-evolve').checked = p.autoEvolve !== false;
+      var syncEl = document.getElementById('ps-sync-hakimi');
+      if (syncEl) syncEl.checked = p.syncToHakimiRole !== false;
       document.getElementById('persona-preset-select').value = p.presetId || 'sunny_cat';
       state.hydrated.persona = true;
     }
@@ -1750,12 +1793,16 @@
       hBox.innerHTML = '<div class="empty-box">暂无版本演进历史。</div>';
     } else {
       hBox.innerHTML = hist.slice(0, 12).map(function (ev) {
+        var rbBtn = ev.snapshot
+          ? '<button class="btn sm" data-persona-rollback="' + esc(ev.id) + '" title="恢复到此次演进前的版本">↩ 回滚</button>'
+          : '';
         return '<div class="log-row">' +
           '<span class="pill cyan" style="padding:1px 7px;">v' + esc(ev.version) + '</span>' +
           '<div style="flex:1;">' +
             '<div>' + esc(ev.summary) + '</div>' +
             '<div style="font-size:11.5px;color:var(--muted);">' + esc(fmtTime(ev.at)) + ' · ' + esc(ev.trigger || '') + '</div>' +
           '</div>' +
+          rbBtn +
         '</div>';
       }).join('');
     }
@@ -1927,7 +1974,7 @@
   ], 'social');
   bindDirtyFields([
     'ps-name', 'ps-identity', 'ps-personality', 'ps-speaking', 'ps-catchphrases',
-    'ps-social-style', 'ps-interests', 'ps-dislikes', 'ps-rules', 'ps-auto-evolve',
+    'ps-social-style', 'ps-interests', 'ps-dislikes', 'ps-rules', 'ps-auto-evolve', 'ps-sync-hakimi',
   ], 'persona');
 
   document.getElementById('btn-refresh').addEventListener('click', function () {
@@ -1975,9 +2022,9 @@
     var gid = btn.dataset.clearRiskGroup || '';
     btn.disabled = true;
     try {
-      await api('/api/dyonebot/risk-guard/clear', { method: 'POST', body: { groupId: gid } });
+      await api('/api/dyonebot/risk-guard/clear', 'POST', { groupId: gid });
       toast('已解除群聊 ' + gid + ' 的 7523 熔断');
-      await refreshAll();
+      await loadStatus();
     } catch (e) {
       toast('解除熔断失败：' + e.message, true);
       btn.disabled = false;
@@ -2074,6 +2121,60 @@
   });
 
   // Social events
+  document.getElementById('btn-sync-dy-friends').addEventListener('click', async function () {
+    var btn = this;
+    btn.disabled = true;
+    btn.textContent = '拉取中...';
+    try {
+      var res = await api('/api/social/sync-friends', 'POST', { maxCount: 200 });
+      if (res.contacts) {
+        state.contacts = res.contacts;
+        renderContacts();
+      } else {
+        await loadContacts();
+      }
+      toast('已拉取并导入 ' + (res.imported || 0) + ' 位抖音好友');
+    } catch (err) {
+      toast('一键拉取好友失败：' + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '🔄 一键拉取抖音好友';
+    }
+  });
+
+  document.getElementById('btn-sync-hakimi-wl').addEventListener('click', async function () {
+    try {
+      var res = await api('/api/social/sync-hakimi', 'POST', {});
+      toast('已同步至哈基米白名单（私聊 ' + (res.privateCount || 0) + ' / 群聊 ' + (res.groupCount || 0) + '）');
+      await loadStatus();
+    } catch (err) {
+      toast('同步白名单失败：' + err.message);
+    }
+  });
+
+  document.getElementById('btn-resolve-friend').addEventListener('click', async function () {
+    var q = document.getElementById('resolve-query').value.trim();
+    var rel = document.getElementById('resolve-relation').value.trim();
+    var tastes = document.getElementById('resolve-tastes').value.trim();
+    if (!q) return toast('请输入抖音号、主页链接、UID 或昵称');
+    var btn = this;
+    btn.disabled = true;
+    try {
+      var res = await api('/api/social/resolve', 'POST', { query: q, relation: rel, tastes: tastes, autoSave: true, select: true });
+      document.getElementById('resolve-query').value = '';
+      document.getElementById('resolve-relation').value = '';
+      document.getElementById('resolve-tastes').value = '';
+      await loadContacts(true);
+      await loadStatus();
+      var uName = (res.user && (res.user.nickname || res.user.uid)) || q;
+      toast('已解析并添加好友：' + uName);
+    } catch (err) {
+      toast('解析失败：' + err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
   document.getElementById('btn-reload-contacts').addEventListener('click', function () {
     loadContacts();
     toast('正在刷新好友与群聊列表');
@@ -2121,6 +2222,32 @@
       document.getElementById('quick-target-id').value = parts.slice(1).join(':');
       document.getElementById('quick-message').focus();
       toast('已选中目标 ' + parts.slice(1).join(':'));
+      return;
+    }
+    var tasteBtn = ev.target.closest('button[data-edit-taste]');
+    if (tasteBtn) {
+      var tSegs = tasteBtn.dataset.editTaste.split(':');
+      var tType = tSegs[0];
+      var tId = tSegs.slice(1).join(':');
+      var curRel = tasteBtn.dataset.rel || '';
+      var curTastes = tasteBtn.dataset.tastes || '';
+      var nextTastes = window.prompt('输入「' + (tasteBtn.dataset.nick || tId) + '」爱看的视频口味（逗号分隔，如 猫猫, 搞笑, 科技）：', curTastes);
+      if (nextTastes === null) return;
+      var nextRel = window.prompt('可选：关系备注（如 主人 / 损友 / 摸鱼群）：', curRel);
+      if (nextRel === null) return;
+      try {
+        await api('/api/social/contact-note', 'POST', {
+          targetType: tType,
+          targetId: tId,
+          nickname: tasteBtn.dataset.nick || '',
+          relation: nextRel.trim(),
+          tastes: nextTastes.trim(),
+        });
+        await loadContacts();
+        toast('已保存口味备注');
+      } catch (err) {
+        toast('保存口味失败：' + err.message);
+      }
       return;
     }
     var histBtn = ev.target.closest('button[data-view-hist]');
@@ -2193,6 +2320,7 @@
         dislikes: document.getElementById('ps-dislikes').value.trim(),
         customRules: document.getElementById('ps-rules').value.trim(),
         autoEvolve: document.getElementById('ps-auto-evolve').checked,
+        syncToHakimiRole: document.getElementById('ps-sync-hakimi') ? document.getElementById('ps-sync-hakimi').checked : true,
       });
       setDirty('persona', false);
       renderPersona(res, true);
@@ -2228,6 +2356,19 @@
         renderPersona(res2);
         toast('已删除该条演进特征');
       } catch (err) { toast(err.message); }
+    }
+  });
+
+  document.getElementById('evolution-history-list').addEventListener('click', async function (ev) {
+    var rbBtn = ev.target.closest('button[data-persona-rollback]');
+    if (!rbBtn) return;
+    try {
+      var res = await api('/api/persona/rollback', 'POST', { historyId: rbBtn.dataset.personaRollback });
+      if (res.overview) renderPersona(res.overview, true);
+      await loadStatus();
+      toast('已回滚到选定的历史人设快照');
+    } catch (err) {
+      toast('回滚失败：' + err.message);
     }
   });
 

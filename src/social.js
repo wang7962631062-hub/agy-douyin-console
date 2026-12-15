@@ -93,7 +93,7 @@ function resolveDyonebotRuntimeFiles(rootDir = '') {
   };
 }
 
-export function createSocialManager({ stateDir, store, rootDir = '' } = {}) {
+export function createSocialManager({ stateDir, store, rootDir = '', dyonebot = null } = {}) {
   const socialStateFile = path.join(stateDir, 'social-state.json');
   const dyFiles = resolveDyonebotRuntimeFiles(rootDir);
 
@@ -163,6 +163,7 @@ export function createSocialManager({ stateDir, store, rootDir = '' } = {}) {
       dailySent: 0,
       dailyShares: 0,
       lastSentByTarget: {}, // `${type}:${id}` -> timestamp ms
+      contactNotes: {}, // `${type}:${id}` -> { nickname, relation, tastes, douyinId, isMutual, updatedAt }
       history: [],
     };
     if (!raw || typeof raw !== 'object') return base;
@@ -170,6 +171,7 @@ export function createSocialManager({ stateDir, store, rootDir = '' } = {}) {
       ...base,
       ...raw,
       lastSentByTarget: (raw.lastSentByTarget && typeof raw.lastSentByTarget === 'object') ? raw.lastSentByTarget : {},
+      contactNotes: (raw.contactNotes && typeof raw.contactNotes === 'object') ? raw.contactNotes : {},
       history: Array.isArray(raw.history) ? raw.history.slice(0, 150) : [],
     };
     if (merged.date !== today) {
@@ -206,6 +208,157 @@ export function createSocialManager({ stateDir, store, rootDir = '' } = {}) {
     const elapsed = Date.now() - lastMs;
     if (elapsed >= coolMs) return 0;
     return Math.ceil((coolMs - elapsed) / 60_000);
+  }
+
+  function cleanTastesList(raw) {
+    let items = [];
+    if (Array.isArray(raw)) items = raw;
+    else if (typeof raw === 'string') items = raw.split(/[,，;；、\r\n]+/);
+    const uniq = [];
+    const seen = new Set();
+    for (const item of items) {
+      const s = String(item ?? '').trim().slice(0, 24);
+      if (!s || seen.has(s)) continue;
+      seen.add(s);
+      uniq.push(s);
+      if (uniq.length >= 12) break;
+    }
+    return uniq;
+  }
+
+  function upsertContactNote({
+    targetType = 'private',
+    targetId = '',
+    nickname = '',
+    relation = '',
+    tastes = undefined,
+    douyinId = '',
+    isMutual = undefined,
+    select = undefined,
+  } = {}) {
+    const cleanType = targetType === 'group' ? 'group' : 'private';
+    const cleanId = String(targetId || '').trim();
+    if (!cleanId) return { ok: false, error: '缺少目标 ID (targetId)' };
+    const st = readStateRaw();
+    const key = `${cleanType}:${cleanId}`;
+    const prev = st.contactNotes[key] || {};
+    st.contactNotes[key] = {
+      targetType: cleanType,
+      targetId: cleanId,
+      nickname: String(nickname || prev.nickname || '').trim().slice(0, 60),
+      relation: String(relation !== '' ? relation : (prev.relation || '')).trim().slice(0, 40),
+      tastes: tastes !== undefined ? cleanTastesList(tastes) : (Array.isArray(prev.tastes) ? prev.tastes : []),
+      douyinId: String(douyinId || prev.douyinId || '').trim().slice(0, 40),
+      isMutual: isMutual !== undefined ? Boolean(isMutual) : Boolean(prev.isMutual),
+      updatedAt: new Date().toISOString(),
+    };
+    saveState(st);
+
+    if (select !== undefined) {
+      const cfg = store.getConfig();
+      const sCfg = normalizeSocialConfig(cfg.social);
+      const listKey = cleanType === 'group' ? 'targetGroups' : 'targetFriends';
+      const set = new Set(sCfg[listKey]);
+      if (select) set.add(cleanId);
+      else set.delete(cleanId);
+      store.updateConfig({ social: { ...sCfg, [listKey]: [...set] } });
+    }
+    return { ok: true, note: st.contactNotes[key] };
+  }
+
+  function importSyncedFriends(items = []) {
+    if (!Array.isArray(items) || items.length === 0) {
+      return { ok: true, imported: 0, totalNotes: Object.keys(readStateRaw().contactNotes).length };
+    }
+    const st = readStateRaw();
+    let imported = 0;
+    const nowIso = new Date().toISOString();
+    for (const item of items) {
+      const uid = String(item?.uid || item?.user_id || item?.id || '').trim();
+      if (!uid) continue;
+      const key = `private:${uid}`;
+      const prev = st.contactNotes[key] || {};
+      st.contactNotes[key] = {
+        targetType: 'private',
+        targetId: uid,
+        nickname: String(item?.nickname || item?.name || prev.nickname || `好友 ${uid}`).trim().slice(0, 60),
+        relation: prev.relation || (item?.is_mutual || item?.isMutual ? '抖音互关好友' : '抖音关注好友'),
+        tastes: Array.isArray(prev.tastes) ? prev.tastes : [],
+        douyinId: String(item?.douyin_id || item?.douyinId || prev.douyinId || '').trim().slice(0, 40),
+        isMutual: Boolean(item?.is_mutual ?? item?.isMutual ?? prev.isMutual),
+        updatedAt: nowIso,
+      };
+      imported += 1;
+    }
+    saveState(st);
+    return { ok: true, imported, totalNotes: Object.keys(st.contactNotes).length };
+  }
+
+  function renderTastesHintBlock() {
+    const st = readStateRaw();
+    const entries = Object.values(st.contactNotes || {}).filter((n) => n && ((n.tastes && n.tastes.length > 0) || n.relation));
+    if (entries.length === 0) return '';
+    const lines = ['【好友/群聊口味备注（优先把合胃口的视频分享给对应的人）】'];
+    for (const n of entries.slice(0, 18)) {
+      const tagStr = (n.tastes && n.tastes.length > 0) ? n.tastes.join('、') : '搞笑/有趣';
+      lines.push(`- ${n.nickname || n.targetId}（${n.targetType}:${n.targetId}${n.relation ? `, ${n.relation}` : ''}）：爱看「${tagStr}」`);
+    }
+    return lines.join('\n');
+  }
+
+  async function syncHakimiWhitelist() {
+    try {
+      const cfg = store.getConfig();
+      const sCfg = normalizeSocialConfig(cfg.social);
+      const hakimiDir = path.join(os.homedir(), '.gemini', 'agy-hakimipara');
+      const hakimiCfgPath = path.join(hakimiDir, 'config.json');
+      if (!fs.existsSync(hakimiCfgPath)) {
+        return { ok: false, skipped: true, reason: '未检测到 AGY哈基米控制台配置' };
+      }
+      const hCfg = readJsonSafe(hakimiCfgPath, {});
+      const curPrivate = Array.isArray(hCfg?.allow?.private) ? hCfg.allow.private.map((x) => String(x).trim()).filter(Boolean) : [];
+      const curGroups = Array.isArray(hCfg?.allow?.groups) ? hCfg.allow.groups.map((x) => String(x).trim()).filter(Boolean) : [];
+      const mergedPrivate = [...new Set([...curPrivate, ...sCfg.targetFriends])];
+      const mergedGroups = [...new Set([...curGroups, ...sCfg.targetGroups])];
+
+      const port = Number(hCfg?.port || hCfg?.httpPort || 3120) || 3120;
+      const tokenPath = path.join(hakimiDir, 'runtime-token');
+      const token = fs.existsSync(tokenPath) ? fs.readFileSync(tokenPath, 'utf8').trim() : '';
+      const headers = { 'content-type': 'application/json' };
+      if (token) headers['x-hakimi-token'] = token;
+
+      let hotSynced = false;
+      try {
+        const res = await fetch(`http://127.0.0.1:${port}/api/whitelist`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ private: mergedPrivate, groups: mergedGroups }),
+          signal: AbortSignal.timeout(3000),
+        });
+        if (res.ok) hotSynced = true;
+      } catch {}
+
+      if (!hotSynced) {
+        const nextCfg = {
+          ...hCfg,
+          allow: {
+            ...(hCfg.allow || {}),
+            private: mergedPrivate,
+            groups: mergedGroups,
+          },
+        };
+        atomicWriteJson(hakimiCfgPath, nextCfg);
+      }
+
+      store?.appendActivity({
+        level: 'ok',
+        category: 'social',
+        message: `已${hotSynced ? '热同步' : '写入'}哈基米白名单（私聊 ${mergedPrivate.length} / 群聊 ${mergedGroups.length}）`,
+      });
+      return { ok: true, hotSynced, privateCount: mergedPrivate.length, groupCount: mergedGroups.length };
+    } catch (err) {
+      return { ok: false, error: String(err?.message || err) };
+    }
   }
 
   function getSocialSummary() {
@@ -275,10 +428,15 @@ export function createSocialManager({ stateDir, store, rootDir = '' } = {}) {
         const uid = String(f.user_id || '').trim();
         const cooldownMin = getTargetCooldownRemainingMin('private', uid, sCfg, st);
         const selected = sCfg.targetFriends.includes(uid);
+        const note = st.contactNotes?.[`private:${uid}`] || {};
         return {
           userId: uid,
-          nickname: String(f.nickname || f.remark || profiles[uid]?.nickname || `好友 ${uid}`).trim(),
+          nickname: String(f.nickname || f.remark || note.nickname || profiles[uid]?.nickname || `好友 ${uid}`).trim(),
           remark: String(f.remark || '').trim(),
+          relation: note.relation || '',
+          tastes: Array.isArray(note.tastes) ? note.tastes : [],
+          douyinId: note.douyinId || '',
+          isMutual: Boolean(note.isMutual),
           lastMessage: lastPrivateMsg.get(uid) || '',
           selected,
           cooldownRemainingMin: cooldownMin,
@@ -290,10 +448,15 @@ export function createSocialManager({ stateDir, store, rootDir = '' } = {}) {
       for (const [uid, lastMsg] of lastPrivateMsg.entries()) {
         const cooldownMin = getTargetCooldownRemainingMin('private', uid, sCfg, st);
         const selected = sCfg.targetFriends.includes(uid);
+        const note = st.contactNotes?.[`private:${uid}`] || {};
         friends.push({
           userId: uid,
-          nickname: String(profiles[uid]?.nickname || `好友 ${uid}`).trim(),
+          nickname: String(note.nickname || profiles[uid]?.nickname || `好友 ${uid}`).trim(),
           remark: '',
+          relation: note.relation || '',
+          tastes: Array.isArray(note.tastes) ? note.tastes : [],
+          douyinId: note.douyinId || '',
+          isMutual: Boolean(note.isMutual),
           lastMessage: lastMsg,
           selected,
           cooldownRemainingMin: cooldownMin,
@@ -303,15 +466,42 @@ export function createSocialManager({ stateDir, store, rootDir = '' } = {}) {
       }
     }
 
+    // 合并已一键拉取/手动添加/备注的好友（即使聊天桥暂未返回也完整展示）
+    const friendSeen = new Set(friends.map((f) => f.userId));
+    for (const note of Object.values(st.contactNotes || {})) {
+      if (!note || note.targetType !== 'private' || !note.targetId || friendSeen.has(note.targetId)) continue;
+      const uid = String(note.targetId);
+      const cooldownMin = getTargetCooldownRemainingMin('private', uid, sCfg, st);
+      const selected = sCfg.targetFriends.includes(uid);
+      friends.push({
+        userId: uid,
+        nickname: String(note.nickname || profiles[uid]?.nickname || `好友 ${uid}`).trim(),
+        remark: '',
+        relation: note.relation || '',
+        tastes: Array.isArray(note.tastes) ? note.tastes : [],
+        douyinId: note.douyinId || '',
+        isMutual: Boolean(note.isMutual),
+        lastMessage: lastPrivateMsg.get(uid) || '',
+        selected,
+        cooldownRemainingMin: cooldownMin,
+        canProactiveNow: liveOk && cooldownMin === 0 && (sCfg.targetFriends.length === 0 || selected),
+        fromSynced: true,
+      });
+      friendSeen.add(uid);
+    }
+
     if (groupsRes.ok && Array.isArray(groupsRes.data)) {
       groups = groupsRes.data.map((g) => {
         const gid = String(g.group_id || '').trim();
         const cooldownMin = getTargetCooldownRemainingMin('group', gid, sCfg, st);
         const selected = sCfg.targetGroups.includes(gid);
+        const note = st.contactNotes?.[`group:${gid}`] || {};
         return {
           groupId: gid,
-          groupName: String(g.group_name || `群聊 ${gid}`).trim(),
+          groupName: String(g.group_name || note.nickname || `群聊 ${gid}`).trim(),
           memberCount: Number(g.member_count || 0),
+          relation: note.relation || '',
+          tastes: Array.isArray(note.tastes) ? note.tastes : [],
           lastMessage: lastGroupMsg.get(gid) || '',
           selected,
           cooldownRemainingMin: cooldownMin,
@@ -322,10 +512,13 @@ export function createSocialManager({ stateDir, store, rootDir = '' } = {}) {
       for (const [gid, lastMsg] of lastGroupMsg.entries()) {
         const cooldownMin = getTargetCooldownRemainingMin('group', gid, sCfg, st);
         const selected = sCfg.targetGroups.includes(gid);
+        const note = st.contactNotes?.[`group:${gid}`] || {};
         groups.push({
           groupId: gid,
-          groupName: `群聊 ${gid}`,
+          groupName: String(note.nickname || `群聊 ${gid}`).trim(),
           memberCount: 0,
+          relation: note.relation || '',
+          tastes: Array.isArray(note.tastes) ? note.tastes : [],
           lastMessage: lastMsg,
           selected,
           cooldownRemainingMin: cooldownMin,
@@ -333,6 +526,27 @@ export function createSocialManager({ stateDir, store, rootDir = '' } = {}) {
           fromCache: true,
         });
       }
+    }
+
+    const groupSeen = new Set(groups.map((g) => g.groupId));
+    for (const note of Object.values(st.contactNotes || {})) {
+      if (!note || note.targetType !== 'group' || !note.targetId || groupSeen.has(note.targetId)) continue;
+      const gid = String(note.targetId);
+      const cooldownMin = getTargetCooldownRemainingMin('group', gid, sCfg, st);
+      const selected = sCfg.targetGroups.includes(gid);
+      groups.push({
+        groupId: gid,
+        groupName: String(note.nickname || `群聊 ${gid}`).trim(),
+        memberCount: 0,
+        relation: note.relation || '',
+        tastes: Array.isArray(note.tastes) ? note.tastes : [],
+        lastMessage: lastGroupMsg.get(gid) || '',
+        selected,
+        cooldownRemainingMin: cooldownMin,
+        canProactiveNow: liveOk && cooldownMin === 0 && (sCfg.targetGroups.length === 0 || selected),
+        fromSynced: true,
+      });
+      groupSeen.add(gid);
     }
 
     return {
@@ -608,12 +822,76 @@ export function createSocialManager({ stateDir, store, rootDir = '' } = {}) {
       return { ok: false, status: 400, error: '请指定分享目标 targetId，或传 autoPickTarget: true 自动挑选好友/群聊' };
     }
 
-    const parts = [];
-    if (String(commentary || '').trim()) {
-      parts.push(String(commentary).trim());
-    } else {
-      parts.push('刚刷到个笑死我的视频分享给你看');
+    const finalCleanType = finalType || 'private';
+    const noteText = String(commentary || '').trim() || '刚刷到个笑死我的视频分享给你看';
+
+    // 1. 优先尝试抖音原生视频卡片分享（先走 OneBot /send_share_aweme，再试 share_video.py），失败自动优雅降级文本链接
+    if (cleanUrl) {
+      const gate = validateProactiveGate({
+        targetType: finalCleanType,
+        targetId: finalId,
+        message: noteText,
+        isShare: true,
+        isAgentCall,
+      });
+      if (!gate.ok) return gate;
+
+      let nativeOk = false;
+      let nativeMsgId = null;
+      const obRes = await callOneBot('send_share_aweme', {
+        target_type: finalCleanType,
+        target_id: finalId,
+        video_url: cleanUrl,
+        note: noteText,
+      });
+      if (obRes.ok) {
+        nativeOk = true;
+        nativeMsgId = obRes.data?.message_id || null;
+      } else if (dyonebot?.shareVideoNative) {
+        const scriptRes = await dyonebot.shareVideoNative({
+          targetType: finalCleanType,
+          targetId: finalId,
+          videoUrl: cleanUrl,
+          note: noteText,
+        });
+        if (scriptRes?.ok && scriptRes?.mode === 'native_card') {
+          nativeOk = true;
+        }
+      }
+
+      if (nativeOk) {
+        const st = readStateRaw();
+        const nowMs = Date.now();
+        st.dailySent += 1;
+        st.dailyShares += 1;
+        st.lastSentByTarget[`${finalCleanType}:${finalId}`] = nowMs;
+        const entry = {
+          id: `soc_${nowMs.toString(36)}_${crypto.randomBytes(2).toString('hex')}`,
+          at: new Date(nowMs).toISOString(),
+          kind: 'share',
+          shareMode: 'native_card',
+          targetType: finalCleanType,
+          targetId: finalId,
+          targetName: String(finalName || finalId).slice(0, 60),
+          message: noteText.slice(0, 300),
+          reason: '刷到好玩视频主动原生卡片分享',
+          videoUrl: cleanUrl.slice(0, 300),
+          videoTitle: String(videoTitle || '').slice(0, 160),
+          messageId: nativeMsgId,
+        };
+        st.history.unshift(entry);
+        saveState(st);
+        store?.appendActivity({
+          level: 'ok',
+          category: 'share',
+          message: `已用原生视频卡片把视频分享给${finalCleanType === 'group' ? '群聊' : '好友'}「${entry.targetName}」`,
+          detail: videoTitle ? `${videoTitle} | ${cleanUrl}` : cleanUrl,
+        });
+        return { ok: true, sent: true, shareMode: 'native_card', entry, summary: getSocialSummary() };
+      }
     }
+
+    const parts = [noteText];
     if (videoTitle) {
       parts.push(`「${String(videoTitle).trim().slice(0, 80)}${author ? ` - @${String(author).trim().slice(0, 30)}` : ''}」`);
     }
@@ -622,7 +900,7 @@ export function createSocialManager({ stateDir, store, rootDir = '' } = {}) {
     }
 
     return sendProactiveMessage({
-      targetType: finalType || 'private',
+      targetType: finalCleanType,
       targetId: finalId,
       targetName: finalName,
       message: parts.join('\n'),
@@ -641,5 +919,9 @@ export function createSocialManager({ stateDir, store, rootDir = '' } = {}) {
     getChatHistory,
     sendProactiveMessage,
     shareVideo,
+    upsertContactNote,
+    importSyncedFriends,
+    renderTastesHintBlock,
+    syncHakimiWhitelist,
   };
 }

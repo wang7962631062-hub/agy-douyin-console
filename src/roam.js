@@ -104,11 +104,11 @@ export function isTimeInWindow(windowStr, dateObj = new Date()) {
   return curMin >= startMin || curMin <= endMin;
 }
 
-export function buildRoamPrompt(run, cfg, { personaPrompt = '', socialSummary = null } = {}) {
+export function buildRoamPrompt(run, cfg, { personaPrompt = '', socialSummary = null, tastesHint = '' } = {}) {
   const roam = normalizeRoamConfig(cfg?.roam);
   const kwNote = roam.keywords.length > 0
-    ? `兴趣关键词（可顺手搜 1 个或直接逛推荐流）：${roam.keywords.join('、')}`
-    : '默认直接逛抖音推荐流 / 精选页即可';
+    ? `挑食加分偏好（仅用于刷推荐流时判断喜好，绝不要拿去搜索框搜）：${roam.keywords.join('、')}`
+    : '全程只在抖音推荐流里向下划刷视频，不要主动去搜索页';
   const skipNote = roam.skipKeywords.length > 0
     ? `遇到以下无聊/营销类型直接秒划掉不看：${roam.skipKeywords.join('、')}`
     : '遇到不好笑、无聊广告或直播直接划走跳过';
@@ -132,7 +132,7 @@ export function buildRoamPrompt(run, cfg, { personaPrompt = '', socialSummary = 
     const socialLines = [
       `【抖音猫猫后台消息巡检 · runId=${run.runId} · 仅走 dyonebot 本地 HTTP API（不启动浏览器）】`,
       `本趟为后台定时消息巡检（已开启「后台定时仅回群聊/私聊，刷视频改为前台触发」）：**禁止启动任何浏览器、禁止调用内置 browser 子 Agent，也不要调用 dy_launch_browser**。`,
-      `请先读取说人话技能（如已安装 ~/.gemini/config/plugins/gemini-cat-persona/skills/shuo-ren-hua/SKILL.md），回复自然像真朋友，绝不写 AI 客服腔、破折号或早安晚安群发。`,
+      `请先读取说人话技能（兼容路径 ~/.gemini/config/skills/shuo-ren-hua/SKILL.md 或 ~/.gemini/config/plugins/gemini-cat-persona/skills/shuo-ren-hua/SKILL.md），回复自然像真朋友，绝不写 AI 客服腔、破折号或早安晚安群发。`,
     ];
     if (personaPrompt) {
       socialLines.push('', personaPrompt, '');
@@ -153,17 +153,20 @@ export function buildRoamPrompt(run, cfg, { personaPrompt = '', socialSummary = 
   const lines = usePersistentBrowser
     ? [
       `【抖音猫猫自动放风任务 · runId=${run.runId} · 插件持久化可见浏览器模式】`,
-      `浏览器规范：统一通过插件自带的 Playwright 持久化可见浏览器工具链（dy_launch_browser / dy_read_current_video / dy_next_video / dy_search_videos / dy_post_comment / dy_record_interaction）操作抖音，独立资料目录保活登录，不依赖 Antigravity Hub 窗口；禁止绕过工具用命令行乱拉系统浏览器，也不要调用内置 browser 子 Agent。`,
-      `请先读取说人话技能（如已安装 ~/.gemini/config/plugins/gemini-cat-persona/skills/shuo-ren-hua/SKILL.md 或工作区内的 shuo-ren-hua 技能），严格遵循「同题换维跟团」「冷启动零预告」「吞掉最后20%」，绝不写 AI 客服腔、破折号、弯引号或评委腔。`,
+      `浏览器规范：统一通过插件自带的 Playwright 持久化可见浏览器工具链（dy_launch_browser / dy_read_current_video / dy_next_video / dy_post_comment / dy_record_interaction）在推荐流里一路下滑刷视频，独立资料目录保活登录，不依赖 Antigravity Hub 窗口；**严禁主动调用 dy_search_videos 去搜索页**（只靠 dy_next_video 下滑切换下一条视频），也不要调用内置 browser 子 Agent。`,
+      `请先读取说人话技能（兼容路径 ~/.gemini/config/skills/shuo-ren-hua/SKILL.md 或 ~/.gemini/config/plugins/gemini-cat-persona/skills/shuo-ren-hua/SKILL.md），严格遵循「同题换维跟团」「冷启动零预告」「吞掉最后20%」，绝不写 AI 客服腔、破折号、弯引号或评委腔。`,
     ]
     : [
       `【抖音猫猫自动放风任务 · runId=${run.runId} · Antigravity 内置浏览器模式】`,
       `⚠️ 当前控制台设置为仅限内置浏览器模式（builtin_only）：严禁调用 dy_launch_browser 或启动外置浏览器，所有抖音浏览与互动一律通过 Antigravity 内置 browser 子 Agent（Model="flash"）完成！`,
-      `请先读取说人话技能（如已安装 ~/.gemini/config/plugins/gemini-cat-persona/skills/shuo-ren-hua/SKILL.md 或工作区内的 shuo-ren-hua 技能），严格遵循「同题换维跟团」「冷启动零预告」「吞掉最后20%」，绝不写 AI 客服腔、破折号、弯引号或评委腔。`,
+      `请先读取说人话技能（兼容路径 ~/.gemini/config/skills/shuo-ren-hua/SKILL.md 或 ~/.gemini/config/plugins/gemini-cat-persona/skills/shuo-ren-hua/SKILL.md），严格遵循「同题换维跟团」「冷启动零预告」「吞掉最后20%」，绝不写 AI 客服腔、破折号、弯引号或评委腔。`,
     ];
 
   if (personaPrompt) {
     lines.push('', personaPrompt, '');
+  }
+  if (tastesHint) {
+    lines.push('', tastesHint, '');
   }
 
   const effectiveMemeRule = usePersistentBrowser && roam.useMemes
@@ -178,25 +181,25 @@ export function buildRoamPrompt(run, cfg, { personaPrompt = '', socialSummary = 
     skipNote,
     effectiveMemeRule,
     `执行步骤（严格按优先级，消息回复永远先于刷视频）：`,
-    `1. 先调用 dy_get_persona 确认最新人设与词库；调用 dy_list_contacts + dy_get_chat_history 先检查白名单群聊里所有未回复的「@机器人/自己」消息，再检查白名单好友的未回复私聊消息，优先用 dy_proactive_chat 自然回复（该步骤走 dyonebot，不依赖浏览器）。`,
+    `1. 先调用 dy_get_persona 确认最新人设与词库；调用 dy_list_contacts + dy_get_chat_history 先检查白名单群聊里所有未回复的「@机器人/自己」消息，再检查白名单好友的未回复私聊消息，优先用 dy_proactive_chat 自然回复（该步骤走 dyonebot，不依赖浏览器）。**回完未读消息后绝不可滞留在消息/个人主页发呆或提前结束**，立刻进入下一步刷推荐流！`,
     usePersistentBrowser
-      ? `2. 调用 dy_launch_browser(url="https://www.douyin.com/?recommend=1") 启动或复用插件持久化抖音浏览器（若想按关键词逛也可随后调用 dy_search_videos）。`
-      : `2. 立即调用 invoke_subagent(TypeName="browser", Model="flash", Role="Douyin Roam Browser", Prompt=...) 在 Antigravity 内置浏览器中打开 https://www.douyin.com/?recommend=1 （或 https://www.douyin.com/jingxuan ）。`,
+      ? `2. 调用 dy_launch_browser(url="https://www.douyin.com/?recommend=1") 启动或复用插件持久化抖音浏览器进入推荐流；之后全程只用 dy_next_video 向下划切下一条视频，**不要调用 dy_search_videos 去搜索**。`
+      : `2. 立即调用 invoke_subagent(TypeName="browser", Model="flash", Role="Douyin Roam Browser", Prompt=...) 在 Antigravity 内置浏览器中打开 https://www.douyin.com/?recommend=1 ，全程只通过下滑/按 ArrowDown 刷推荐流，**不要去搜索框搜索**。`,
     usePersistentBrowser
       ? `3. 若 dy_launch_browser 或后续读取返回 captchaRequired=true，绝不绕过或破解，立刻停止刷视频并调用 dy_roam_finish(stopReason="captcha") 汇报等待主人手动划完；若返回 loginRequired=true 且未登录，立刻调用 dy_roam_finish(stopReason="login_required") 提示主人在弹出的持久化浏览器窗口里扫码一次（后续自动保活）。`
       : `3. 若内置浏览器出现登录二维码或滑块/旋转验证码，绝不绕过或破解，立刻停止浏览并调用 dy_roam_finish(stopReason="captcha") 汇报等待主人手动处理。`,
     usePersistentBrowser
-      ? `4. 逐条刷视频并严格挑食（通过 dy_read_current_video 读取当前视频与热评，再决定去留）：\n`
-        + `   - 不好笑、无聊、鸡汤、带货、广告：调用 dy_record_interaction(action="skip") 并立刻调用 dy_next_video 划走下一条。\n`
-        + `   - 遇到好玩的萌宠、搞笑、抽象、整活视频：按自己真实兴趣调用 dy_record_interaction(action="like") 点赞、dy_record_interaction(action="favorite") 收藏（工具会在持久化浏览器里真实点击对应图标并记账），想发评时调用 dy_post_comment（支持纯文字或传 imagePath 发无字梗图），再调用 dy_next_video 继续下一条。`
-      : `4. 逐条刷视频并严格挑食：\n`
-        + `   - 不好笑、无聊、鸡汤、带货、广告：直接按方向键下/滚轮秒划走，不浪费时间（可顺手调用 dy_record_interaction(action="skip") 记录）。\n`
-        + `   - 遇到好玩的萌宠、搞笑、抽象、整活视频：按自己真实兴趣决定点赞、收藏或评论（在内置浏览器中点击点赞/收藏图标或评论框发布），并调用 dy_record_interaction 记录对应动作。`,
+      ? `4. 逐条刷视频并严格挑食（通过 dy_read_current_video 读取当前视频与热评，用正负反馈养算法飞轮）：\n`
+        + `   - 不好笑、无聊、鸡汤、带货、广告：不点赞不停留，调用 dy_record_interaction(action="skip") 并立刻调用 dy_next_video 划走下一条。\n`
+        + `   - 遇到真好笑、萌宠、抽象、神反转视频：按真实品味调用 dy_record_interaction(action="like") 点赞、极品神作再调 dy_record_interaction(action="favorite") 收藏（工具会在持久化浏览器里真实点击对应图标并记账）；评论前先观察前 5-10 条高赞热评摸清集体母题与说话风格，有绝妙切口才用「同题换维反差接梗」（如全区聊老时冷不丁丢一句「神龟虽寿，犹有竟时」）或发无字抽象梗图调用 dy_post_comment，没灵感绝不硬凑，随后调用 dy_next_video 继续。`
+      : `4. 逐条刷视频并严格挑食（用正负反馈养算法飞轮）：\n`
+        + `   - 不好笑、无聊、鸡汤、带货、广告：连评论区都不用点开，不点赞不停留，直接按方向键下/滚轮秒划走（可批量调用 dy_roam_progress 或 dy_record_interaction(action="skip") 上报进度）。\n`
+        + `   - 遇到真好笑、萌宠、抽象、神反转视频：自然点赞/收藏并观察前 5-10 条热评风格，有绝妙切口才用「同题换维反差接梗」（如全区聊老时丢一句「神龟虽寿，犹有竟时」）或无字抽象梗图发评，随后调用 dy_record_interaction / dy_roam_progress 实时同步控制台进度并继续往下刷。`,
     roam.autoCollectLexicon
-      ? `5. 主动爬取收集词库：看到热评区里新鲜好笑的梗词、反应短句、抽象表达，顺手调用 dy_collect_lexicon 收入词库；本趟结束前若攒到有意思的新表达，可调用 dy_evolve_persona 轻量自我迭代一条新习惯。`
+      ? `5. 主动查梗并收集词库（先查懂再入库，严禁望文生义）：看到热评区里新鲜好笑的梗词、反应短句、抽象表达，若拿不准出处或真实含义，**先用联网搜索（search_web / web_search / qq_slang_query）查清这个梗的来历、准确意思与适用语境**，绝不瞎编释义；查明白后再调用 dy_collect_lexicon 带着准确 meaning 与适用场景收入词库。本趟结束前若攒到通用顺口的新表达，可调用 dy_evolve_persona 轻量自我迭代（特定场景双关梗只留在词库按语境用，绝不硬塞进日常口癖）。`
       : `5. 本趟无需自动采集词库。`,
     shareEnabled
-      ? `6. 好玩视频主动分享：刷到特别爆笑或萌翻的视频，记下视频链接与标题，调用 dy_share_video（可传 autoPickTarget=true 或指定熟悉好友/群聊）附一句自然吐槽分享出去（最多 ${roam.maxSharesPerRun} 条）。`
+      ? `6. 好玩视频主动分享（原生卡片优先）：刷到特别爆笑或符合某位好友/群聊口味备注的视频，记下视频链接与标题，调用 dy_share_video（优先发原生抖音视频卡片，失败自动降级文本链接；可传 autoPickTarget=true 或指定好友/群聊）附一句自然吐槽分享出去（最多 ${roam.maxSharesPerRun} 条）。`
       : `6. 本趟关闭自动分享视频。`,
     (socialEnabled && roam.allowProactiveChat)
       ? `7. 主动找好友/群聊说话：放风间隙可再看看有没有冷却就绪且有话可接的好友或群聊，调用 dy_proactive_chat 像真朋友一样自然搭一句话（绝不群发早安晚安）。`
@@ -526,6 +529,7 @@ export function createRoamManager({ stateDir, store, browser, persona = null, so
     const promptText = buildRoamPrompt(run, cfg, {
       personaPrompt: persona?.compilePersonaPrompt?.() || '',
       socialSummary: social?.getSocialSummary?.() || null,
+      tastesHint: social?.renderTastesHintBlock?.() || '',
     });
     const res = await fetch(`http://${lsAddr}/product.v1.ConversationService/CreateConversation`, {
       method: 'POST',

@@ -178,8 +178,8 @@ export function createDouyinMcpServer() {
   server.registerTool(
     'dy_search_videos',
     {
-      title: '搜索抖音视频',
-      description: '在可见浏览器中按关键词搜索抖音视频并返回可见视频卡片列表（标题、作者、点赞数、URL）；若触发验证码则立即停止并返回 captchaRequired: true。',
+      title: '搜索抖音视频（仅主人明确要求搜索时使用）',
+      description: '仅当主人明确口头要求搜索特定关键词时才调用；日常放风刷抖音请保持在推荐流里直接调用 dy_next_video 向下划切下一条视频，不要主动调用本工具去搜索页。',
       inputSchema: z.object({
         keyword: z.string().min(1).describe('搜索关键词'),
         limit: z.number().int().min(1).max(20).optional().describe('最多返回条数（默认 10）'),
@@ -435,6 +435,30 @@ export function createDouyinMcpServer() {
     },
   );
 
+  server.registerTool(
+    'dy_roam_progress',
+    {
+      title: '上报放风实时进度并检查是否叫停',
+      description: '在放风刷视频过程中，每处理完未读消息、连续跳过一批无聊视频或完成互动后调用，实时刷新控制台已看/已评/已赞/已收藏数字，并确认主人是否点击了停止放风。',
+      inputSchema: z.object({
+        videosDelta: z.number().int().min(0).max(50).optional().describe('本次新增浏览/划过的视频数'),
+        skippedDelta: z.number().int().min(0).max(50).optional().describe('本次新增划走的无聊视频数'),
+        likesDelta: z.number().int().min(0).max(20).optional().describe('本次新增点赞数'),
+        favoritesDelta: z.number().int().min(0).max(20).optional().describe('本次新增收藏数'),
+        commentsDelta: z.number().int().min(0).max(10).optional().describe('本次新增评论数'),
+        sharesDelta: z.number().int().min(0).max(10).optional().describe('本次新增分享数'),
+        videoTitle: z.string().optional().describe('当前视频标题摘要'),
+        videoUrl: z.string().optional().describe('当前视频链接'),
+        commentText: z.string().optional().describe('发表的评论或消息摘要'),
+        note: z.string().optional().describe('简短进度备注'),
+      }),
+    },
+    async (args = {}) => {
+      const r = await callBridge('api/roam/progress', 'POST', args);
+      return toToolResult(r.data, !r.ok);
+    },
+  );
+
   // ── 新增：自定义人设读取、主动词库收集、自我迭代人设 ──────────────────────
   server.registerTool(
     'dy_get_persona',
@@ -453,7 +477,7 @@ export function createDouyinMcpServer() {
     'dy_collect_lexicon',
     {
       title: '主动爬取收集抖音热词与梗句式进词库',
-      description: '把刷视频、看热评或聊天时发现的新鲜梗词、反应短句、萌宠词、抽象表达写入持久化词库（自动去重并累加出现热度），供后续评论、聊天与人设自我迭代使用。',
+      description: '把刷视频、看热评或聊天时发现的新鲜梗词、反应短句、萌宠词、抽象表达写入持久化词库（自动去重并累加出现热度）。注意：遇到不完全确定出处或真实含义的网络新梗，请先联网搜索查明原意与适用场景后再填 meaning 入库，严禁望文生义瞎编释义。',
       inputSchema: z.object({
         entries: z.array(z.object({
           term: z.string().min(2).max(40).describe('词条或精短句式（2~40字）'),

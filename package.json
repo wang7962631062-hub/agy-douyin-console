@@ -1,8 +1,8 @@
 {
   "name": "agy-douyin-console",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "private": true,
-  "description": "AGY抖音猫猫控制台：Antigravity 独立插件，提供合规持久化可见浏览器桥接、草稿审批队列、每日限额/冷却闸门与热评语料采集。",
+  "description": "AGY抖音猫猫控制台（融合增强版）：持久化/内置双浏览器放风、后台仅巡检回消息解耦、7523群聊风控熔断保护、词库频次采集与人设自我迭代回滚、哈基米角色卡与白名单热同步、好友一键拉取/解析与原生视频卡片分享。",
   "type": "module",
   "engines": {
     "node": ">=20.0.0"
