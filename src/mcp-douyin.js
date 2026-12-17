@@ -383,19 +383,20 @@ export function createDouyinMcpServer() {
         videoUrl: z.string().optional().describe('视频链接 URL'),
         videoTitle: z.string().optional().describe('视频标题或内容摘要'),
         author: z.string().optional().describe('视频作者昵称'),
-        commentary: z.string().max(400).optional().describe('附带给好友/群聊的安利或吐槽短句'),
+        commentary: z.string().max(400).optional().describe('附带给好友/群聊的安利或吐槽短句（必填这个字段，不要用 message）'),
+        message: z.string().max(400).optional().describe('commentary 的别名，二选一即可'),
         targetType: z.enum(['private', 'group']).optional().describe('目标类型：private 或 group（autoPickTarget=true 时可省略）'),
         targetId: z.string().optional().describe('好友 userId 或群聊 groupId（autoPickTarget=true 时可省略）'),
         targetName: z.string().optional().describe('好友昵称或群名'),
         autoPickTarget: z.boolean().optional().describe('未指定 targetId 时是否自动挑选一个冷却就绪的好友或群聊（默认 false）'),
       }),
     },
-    async ({ videoUrl = '', videoTitle = '', author = '', commentary = '', targetType = '', targetId = '', targetName = '', autoPickTarget = false }) => {
+    async ({ videoUrl = '', videoTitle = '', author = '', commentary = '', message = '', targetType = '', targetId = '', targetName = '', autoPickTarget = false }) => {
       const r = await callBridge('api/social/share', 'POST', {
         videoUrl,
         videoTitle,
         author,
-        commentary,
+        commentary: commentary || message,
         targetType,
         targetId,
         targetName,

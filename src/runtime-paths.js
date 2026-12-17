@@ -27,6 +27,9 @@ export const DEFAULT_CONFIG = Object.freeze({
   browserChannel: 'auto', // 'auto' | 'msedge' | 'chrome' | 'cdp' | 'builtin_only'
   cdpUrl: '',
   autoHarvestComments: true,
+  backgroundWindow: false,
+  ownerUserId: '',
+  ownerName: '',
   roam: DEFAULT_ROAM_CONFIG,
   social: DEFAULT_SOCIAL_CONFIG,
 });
@@ -72,6 +75,9 @@ export function normalizeConfig(raw = {}) {
     browserChannel,
     cdpUrl,
     autoHarvestComments: src.autoHarvestComments !== false,
+    backgroundWindow: src.backgroundWindow === true,
+    ownerUserId: String(src.ownerUserId || '').trim().slice(0, 40),
+    ownerName: String(src.ownerName || '').trim().slice(0, 40),
     roam: normalizeRoamConfig(src.roam),
     social: normalizeSocialConfig(src.social),
     ...(consoleToken ? { consoleToken } : {}),
