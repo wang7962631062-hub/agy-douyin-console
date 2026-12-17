@@ -83,7 +83,7 @@ export function normalizeRoamConfig(raw = {}) {
     tasteProfile: String(src.tasteProfile ?? DEFAULT_ROAM_CONFIG.tasteProfile).trim().slice(0, 300) || DEFAULT_ROAM_CONFIG.tasteProfile,
     keywords: parseTagList(src.keywords, DEFAULT_ROAM_CONFIG.keywords),
     skipKeywords: parseTagList(src.skipKeywords, DEFAULT_ROAM_CONFIG.skipKeywords),
-    model: validModels.has(modelRaw) ? modelRaw : DEFAULT_ROAM_CONFIG.model,
+    model: (validModels.has(modelRaw) || /^(?:claude|gemini|gpt)-[a-z0-9.-]{2,80}$/i.test(modelRaw)) ? modelRaw : DEFAULT_ROAM_CONFIG.model,
   };
 }
 
@@ -106,6 +106,9 @@ export function isTimeInWindow(windowStr, dateObj = new Date()) {
 
 export function buildRoamPrompt(run, cfg, { personaPrompt = '', socialSummary = null, tastesHint = '' } = {}) {
   const roam = normalizeRoamConfig(cfg?.roam);
+  // 主人（私信发来的视频最优先看）：只从本地 config.json 的 ownerUserId / ownerName 读，不写死在代码里
+  const ownerId = String(cfg?.ownerUserId || '').trim();
+  const ownerName = String(cfg?.ownerName || '主人').trim();
   const kwNote = roam.keywords.length > 0
     ? `挑食加分偏好（仅用于刷推荐流时判断喜好，绝不要拿去搜索框搜）：${roam.keywords.join('、')}`
     : '全程只在抖音推荐流里向下划刷视频，不要主动去搜索页';
@@ -139,6 +142,7 @@ export function buildRoamPrompt(run, cfg, { personaPrompt = '', socialSummary = 
     }
     socialLines.push(
       `执行步骤（严格按优先级）：`,
+      ownerId ? `0. 【最最高优先级 · 主人私信发的视频必须先看】调用 dy_get_chat_history(targetType="private", targetId="${ownerId}") 检查主人「${ownerName}」（抖音 uid ${ownerId}）有没有发来还没看过的视频：在私聊记录里找形如「[分享视频 <数字ID>] 标题」的消息，ID 拼成 https://www.douyin.com/video/<数字ID>，调用 dy_launch_browser(url=该链接) 打开，再 dy_read_current_video 看内容和热评；看完按真实感受点赞/收藏，并用 dy_proactive_chat 在私聊里回一句看完的真实反应（像朋友刷到对方分享那样接话，不要复述标题、不要汇报「已观看」）。已经回过反应的视频不要重复看。（这是本巡检里唯一允许调用 dy_launch_browser 的例外，看完就回到消息巡检，不要顺势刷推荐流。）` : '',
       `1. 调用 dy_get_persona 确认最新人设，调用 dy_list_contacts 拉取白名单好友与群聊列表。`,
       `2. 【最高优先级】对所有已勾选的白名单群聊调用 dy_get_chat_history，优先找出所有尚未回复的群聊「@机器人/自己」消息，调用 dy_proactive_chat 第一时间自然回复。`,
       `3. 【第二优先级】对所有已勾选的白名单好友调用 dy_get_chat_history，检查对方发来的未回复私聊消息并及时用 dy_proactive_chat 自然回复。`,
@@ -180,7 +184,8 @@ export function buildRoamPrompt(run, cfg, { personaPrompt = '', socialSummary = 
     kwNote,
     skipNote,
     effectiveMemeRule,
-    `执行步骤（严格按优先级，消息回复永远先于刷视频）：`,
+    `执行步骤（严格按优先级：主人私信发的视频 > 消息回复 > 刷推荐流）：`,
+    ownerId ? `0. 【最最高优先级 · 主人私信发的视频必须先看】出发后第一件事：调用 dy_get_chat_history(targetType="private", targetId="${ownerId}") 检查主人「${ownerName}」（抖音 uid ${ownerId}）有没有发来还没看过的视频，逐个处理完再做下面的步骤：在私聊记录里找形如「[分享视频 <数字ID>] 标题」的消息，ID 拼成 https://www.douyin.com/video/<数字ID>，调用 dy_launch_browser(url=该链接) 打开，再 dy_read_current_video 看内容和热评；看完按真实感受点赞/收藏，并用 dy_proactive_chat 在私聊里回一句看完的真实反应（像朋友刷到对方分享那样接话，不要复述标题、不要汇报「已观看」）。已经回过反应的视频不要重复看。` : '',
     `1. 先调用 dy_get_persona 确认最新人设与词库；调用 dy_list_contacts + dy_get_chat_history 先检查白名单群聊里所有未回复的「@机器人/自己」消息，再检查白名单好友的未回复私聊消息，优先用 dy_proactive_chat 自然回复（该步骤走 dyonebot，不依赖浏览器）。**回完未读消息后绝不可滞留在消息/个人主页发呆或提前结束**，立刻进入下一步刷推荐流！`,
     usePersistentBrowser
       ? `2. 调用 dy_launch_browser(url="https://www.douyin.com/?recommend=1") 启动或复用插件持久化抖音浏览器进入推荐流；之后全程只用 dy_next_video 向下划切下一条视频，**不要调用 dy_search_videos 去搜索**。`
@@ -199,7 +204,7 @@ export function buildRoamPrompt(run, cfg, { personaPrompt = '', socialSummary = 
       ? `5. 主动查梗并收集词库（先查懂再入库，严禁望文生义）：看到热评区里新鲜好笑的梗词、反应短句、抽象表达，若拿不准出处或真实含义，**先用联网搜索（search_web / web_search / qq_slang_query）查清这个梗的来历、准确意思与适用语境**，绝不瞎编释义；查明白后再调用 dy_collect_lexicon 带着准确 meaning 与适用场景收入词库。本趟结束前若攒到通用顺口的新表达，可调用 dy_evolve_persona 轻量自我迭代（特定场景双关梗只留在词库按语境用，绝不硬塞进日常口癖）。`
       : `5. 本趟无需自动采集词库。`,
     shareEnabled
-      ? `6. 好玩视频主动分享（原生卡片优先）：刷到特别爆笑或符合某位好友/群聊口味备注的视频，记下视频链接与标题，调用 dy_share_video（优先发原生抖音视频卡片，失败自动降级文本链接；可传 autoPickTarget=true 或指定好友/群聊）附一句自然吐槽分享出去（最多 ${roam.maxSharesPerRun} 条）。`
+      ? `6. 好玩视频主动分享（原生卡片优先）：刷到特别爆笑或符合某位好友/群聊口味备注的视频，记下视频链接与标题，调用 dy_share_video（优先发原生抖音视频卡片，失败自动降级文本链接；可传 autoPickTarget=true 或指定好友/群聊）附一句自然吐槽分享出去（吐槽文案必须放在 commentary 参数里，不要用 message；videoUrl 也要传。系统会直接点视频下方的分享按钮发给对方并捎上这句话，所以一定要在这条视频还在播放、调用 dy_next_video 划走之前分享）（最多 ${roam.maxSharesPerRun} 条）。`
       : `6. 本趟关闭自动分享视频。`,
     (socialEnabled && roam.allowProactiveChat)
       ? `7. 主动找好友/群聊说话：放风间隙可再看看有没有冷却就绪且有话可接的好友或群聊，调用 dy_proactive_chat 像真朋友一样自然搭一句话（绝不群发早安晚安）。`

@@ -93,7 +93,7 @@ function resolveDyonebotRuntimeFiles(rootDir = '') {
   };
 }
 
-export function createSocialManager({ stateDir, store, rootDir = '', dyonebot = null } = {}) {
+export function createSocialManager({ stateDir, store, rootDir = '', dyonebot = null, browserShare = null } = {}) {
   const socialStateFile = path.join(stateDir, 'social-state.json');
   const dyFiles = resolveDyonebotRuntimeFiles(rootDir);
 
@@ -802,7 +802,7 @@ export function createSocialManager({ stateDir, store, rootDir = '', dyonebot = 
     isAgentCall = false,
   } = {}) {
     const cleanUrl = String(videoUrl || '').trim();
-    if (!cleanUrl && !videoTitle) {
+    if (!cleanUrl && !videoTitle && !browserShare) {
       return { ok: false, status: 400, error: '分享视频需要提供 videoUrl 或 videoTitle' };
     }
 
@@ -825,9 +825,39 @@ export function createSocialManager({ stateDir, store, rootDir = '', dyonebot = 
     const finalCleanType = finalType || 'private';
     const noteText = String(commentary || '').trim() || '刚刷到个笑死我的视频分享给你看';
 
+    // 0. 最优先：在持久化浏览器里点视频下方「分享」按钮发给好友/群（捎句话附言），失败再走接口
+    let shareMode = 'native_card';
+    let nativeOk = false;
+    let nativeMsgId = null;
+    if (browserShare) {
+      const gate0 = validateProactiveGate({ targetType: finalCleanType, targetId: finalId, message: noteText, isShare: true, isAgentCall });
+      if (!gate0.ok) return gate0;
+      let shareName = finalName;
+      if (!shareName) {
+        try {
+          const c = await listContacts();
+          const hit = finalCleanType === 'group'
+            ? (c.groups || []).find((g) => String(g.groupId) === finalId)
+            : (c.friends || []).find((f) => String(f.userId) === finalId);
+          shareName = hit ? String(hit.groupName || hit.nickname || '').trim() : '';
+          if (/^(群聊|好友) \d+$/.test(shareName)) shareName = '';
+        } catch {}
+      }
+      try {
+        const br = await browserShare({ targetType: finalCleanType, targetId: finalId, targetName: shareName, videoUrl: cleanUrl, commentary: noteText });
+        if (br?.ok) {
+          nativeOk = true;
+          shareMode = br.commentarySent === false ? 'browser_button_no_note' : 'browser_button';
+          if (shareName && !finalName) finalName = shareName;
+        } else if (br?.error) {
+          store?.appendActivity({ level: 'warn', category: 'share', message: '点分享按钮没成功，改走接口分享', detail: String(br.error).slice(0, 200) });
+        }
+      } catch {}
+    }
+
     // 1. 优先尝试抖音原生视频卡片分享（先走 OneBot /send_share_aweme，再试 share_video.py），失败自动优雅降级文本链接
-    if (cleanUrl) {
-      const gate = validateProactiveGate({
+    if (cleanUrl || nativeOk) {
+      const gate = nativeOk ? { ok: true } : validateProactiveGate({
         targetType: finalCleanType,
         targetId: finalId,
         message: noteText,
@@ -836,9 +866,7 @@ export function createSocialManager({ stateDir, store, rootDir = '', dyonebot = 
       });
       if (!gate.ok) return gate;
 
-      let nativeOk = false;
-      let nativeMsgId = null;
-      const obRes = await callOneBot('send_share_aweme', {
+      const obRes = nativeOk ? { ok: false, skipped: true } : await callOneBot('send_share_aweme', {
         target_type: finalCleanType,
         target_id: finalId,
         video_url: cleanUrl,
@@ -847,7 +875,7 @@ export function createSocialManager({ stateDir, store, rootDir = '', dyonebot = 
       if (obRes.ok) {
         nativeOk = true;
         nativeMsgId = obRes.data?.message_id || null;
-      } else if (dyonebot?.shareVideoNative) {
+      } else if (!nativeOk && dyonebot?.shareVideoNative) {
         const scriptRes = await dyonebot.shareVideoNative({
           targetType: finalCleanType,
           targetId: finalId,
@@ -869,7 +897,7 @@ export function createSocialManager({ stateDir, store, rootDir = '', dyonebot = 
           id: `soc_${nowMs.toString(36)}_${crypto.randomBytes(2).toString('hex')}`,
           at: new Date(nowMs).toISOString(),
           kind: 'share',
-          shareMode: 'native_card',
+          shareMode,
           targetType: finalCleanType,
           targetId: finalId,
           targetName: String(finalName || finalId).slice(0, 60),
@@ -884,10 +912,10 @@ export function createSocialManager({ stateDir, store, rootDir = '', dyonebot = 
         store?.appendActivity({
           level: 'ok',
           category: 'share',
-          message: `已用原生视频卡片把视频分享给${finalCleanType === 'group' ? '群聊' : '好友'}「${entry.targetName}」`,
+          message: `${shareMode.startsWith('browser') ? '分享记录已入账' : '已用原生视频卡片把视频分享给'}${finalCleanType === 'group' ? '群聊' : '好友'}「${entry.targetName}」`,
           detail: videoTitle ? `${videoTitle} | ${cleanUrl}` : cleanUrl,
         });
-        return { ok: true, sent: true, shareMode: 'native_card', entry, summary: getSocialSummary() };
+        return { ok: true, sent: true, shareMode, entry, summary: getSocialSummary() };
       }
     }
 

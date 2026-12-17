@@ -133,7 +133,10 @@ export function createDouyinBridgeServer({ dataDir = resolveDataDir(), portOverr
   const browser = createDouyinBrowserBridge({ browserProfileDir: paths.browserProfileDir, store });
   const dyonebot = createDyonebotManager({ store });
   const persona = createPersonaManager({ stateDir: paths.stateDir, store });
-  const social = createSocialManager({ stateDir: paths.stateDir, store, dyonebot });
+  const social = createSocialManager({
+    stateDir: paths.stateDir, store, dyonebot,
+    browserShare: (opts) => (browser.isBrowserOpen() ? browser.shareCurrentVideoViaBrowser(opts) : Promise.resolve({ ok: false, error: '浏览器未打开' })),
+  });
   const roam = createRoamManager({ stateDir: paths.stateDir, store, browser, persona, social });
   const consoleToken = paths.consoleToken;
   const initialCfg = store.getConfig();

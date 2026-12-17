@@ -46,6 +46,7 @@ description: 打开和管理 AGY抖音猫猫控制台（主动读取抖音好友
 ## 3. 刷抖音挑食与互动准则
 
 0. **最高优先级调度（不可颠倒，且完全独立于浏览器）**：
+   0. **主人私信发的视频永远第一个看**：先用 `dy_get_chat_history(targetType="private", targetId=<config.json 里的 ownerUserId>)` 找主人（config.json 的 ownerName）发来的 `[分享视频 <数字ID>]`，用 `dy_launch_browser(url="https://www.douyin.com/video/<数字ID>")` 打开、`dy_read_current_video` 看完，按真实感受点赞/收藏，再用 `dy_proactive_chat` 在私聊回一句看完的真实反应（不复述标题、不汇报「已观看」）；后台巡检模式下这也是唯一允许开浏览器的例外。
    1. **先回复群聊 `@` 提及消息**（优先检查白名单群聊中所有 `@` 机器人/自己的消息并第一时间自然回复）；
    2. **再回复私聊消息**（检查白名单好友发来的私聊并及时回复）；
    3. **再决定是否刷视频**：如果本趟是「后台仅巡检消息模式」（`socialOnly: true`），完成 1–2 步后直接 `dy_roam_finish` 收队，不弹浏览器；否则通过持久化浏览器（`dy_launch_browser` + `dy_read_current_video` / `dy_next_video` / `dy_record_interaction` / `dy_post_comment`）继续挑食刷抖音。

@@ -343,7 +343,7 @@ export function createDouyinBrowserBridge({ browserProfileDir, store }) {
     if (isBrowserOpen()) {
       const page = pickDouyinPage();
       if (page) {
-        try { await page.bringToFront(); } catch {}
+        if (store.getConfig().backgroundWindow !== true) { try { await page.bringToFront(); } catch {} }
         if (url && isAllowedDouyinUrl(url) && page.url() !== targetUrl) {
           await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
           await sleep(1200);
@@ -373,13 +373,24 @@ export function createDouyinBrowserBridge({ browserProfileDir, store }) {
     } else {
       const detected = detectLocalBrowserExecutable(cfg.browserChannel);
       detectedExecutable = detected.executablePath || detected.channel;
+      const bgWindow = cfg.backgroundWindow === true;
       const launchOptions = {
         headless: false,
-        viewport: null,
-        args: [
-          '--start-maximized',
-          '--disable-blink-features=AutomationControlled',
-        ],
+        // 后台窗口模式：真实有头浏览器，但放到屏幕外、不最大化、不抢焦点，避免打扰主人
+        viewport: bgWindow ? { width: 1280, height: 780 } : null,
+        args: bgWindow
+          ? [
+            '--window-position=-32000,-32000',
+            '--window-size=1280,860',
+            '--disable-blink-features=AutomationControlled',
+            '--disable-backgrounding-occluded-windows',
+            '--disable-renderer-backgrounding',
+            '--disable-background-timer-throttling',
+          ]
+          : [
+            '--start-maximized',
+            '--disable-blink-features=AutomationControlled',
+          ],
       };
       if (detected.executablePath) {
         launchOptions.executablePath = detected.executablePath;
@@ -410,7 +421,7 @@ export function createDouyinBrowserBridge({ browserProfileDir, store }) {
 
     const pages = context.pages();
     activePage = pages[0] || await context.newPage();
-    try { await activePage.bringToFront(); } catch {}
+    if (store.getConfig().backgroundWindow !== true) { try { await activePage.bringToFront(); } catch {} }
 
     if (!isAllowedDouyinUrl(activePage.url()) || (url && targetUrl !== activePage.url())) {
       await activePage.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 35000 });
@@ -744,7 +755,24 @@ export function createDouyinBrowserBridge({ browserProfileDir, store }) {
     if (!check.ok) return check;
     const { page } = check;
 
-    try { await page.bringToFront(); } catch {}
+    if (store.getConfig().backgroundWindow !== true) { try { await page.bringToFront(); } catch {} }
+
+    // 发完评论后焦点常停在评论输入框 / 评论侧栏，方向键会被吞掉导致一直卡在同一条：
+    // 先回到推荐流（若停在单条视频页），再让输入框失焦并按 Esc 关掉评论面板。
+    try {
+      const curUrl = page.url();
+      if (/\/video\/\d+/.test(curUrl) && !/recommend=1/.test(curUrl)) {
+        await page.goto('https://www.douyin.com/?recommend=1', { waitUntil: 'domcontentloaded', timeout: 30000 });
+        await sleep(2500);
+      }
+      await page.evaluate(() => {
+        const a = document.activeElement;
+        if (a && a !== document.body && typeof a.blur === 'function') a.blur();
+      }).catch(() => {});
+      await page.keyboard.press('Escape').catch(() => {});
+      await sleep(300);
+    } catch {}
+
     const prevKey = await page.evaluate(() => {
       const el = document.querySelector('[data-e2e="feed-active-video"] [data-e2e="video-desc"], [data-e2e="video-desc"]');
       return (el?.innerText || '').trim().slice(0, 40);
@@ -1003,7 +1031,7 @@ export function createDouyinBrowserBridge({ browserProfileDir, store }) {
       }
     };
 
-    try { await page.bringToFront(); } catch {}
+    if (store.getConfig().backgroundWindow !== true) { try { await page.bringToFront(); } catch {} }
 
     let inputLoc = await findVisibleLocator(editableSelectors, 400);
     if (!inputLoc) {
@@ -1193,7 +1221,9 @@ export function createDouyinBrowserBridge({ browserProfileDir, store }) {
     }
 
     const stateAttr = await targetLoc.getAttribute('data-e2e-state').catch(() => '');
-    const alreadyActive = /digged|collected|active|true/i.test(String(stateAttr || ''));
+    // 抖音未点赞时的状态通常是 video-player-no-digged / no-collect，旧正则会把 no-digged 误判成已点赞而从不点击
+    const stateStr = String(stateAttr || '');
+    const alreadyActive = /digged|collected|active|true/i.test(stateStr) && !/(?:^|[-_\s])(?:no|not|un)[-_]?(?:digg|collect|active)|false/i.test(stateStr);
     if (!alreadyActive) {
       await targetLoc.click({ timeout: 2500 });
       await sleep(500);
@@ -1789,6 +1819,128 @@ export function createDouyinBrowserBridge({ browserProfileDir, store }) {
     };
   }
 
+  // ── 点视频下方「分享」按钮，原生分享给好友/群聊（可选「捎句话」附言）──────────
+  async function _shareCurrentVideoViaBrowserImpl({ targetType = 'private', targetId = '', targetName = '', videoUrl = '', commentary = '' } = {}) {
+    const check = await ensureOpenAndCleanPage();
+    if (!check.ok) return check;
+    const { page } = check;
+    const wantId = String(extractVideoIdFromUrl(String(videoUrl || '')) || '');
+    const readActiveVid = () => page.evaluate(() => {
+      const a = document.querySelector('[data-e2e="feed-active-video"]');
+      return a?.getAttribute('data-e2e-vid') || a?.querySelector('[data-e2e-vid]')?.getAttribute('data-e2e-vid') || '';
+    }).catch(() => '');
+    const xq = (s) => String(s || '').replace(/"/g, '');
+    const panelBtnByName = (name) => page.locator(`xpath=//*[normalize-space(text())="${xq(name)}"]/ancestor::div[.//*[@data-userid]][1]//*[@data-userid]`).first();
+
+    try {
+      // 先收起评论框 / 输入焦点，避免悬停分享按钮时被遮挡
+      await page.evaluate(() => { const a = document.activeElement; if (a && a !== document.body && typeof a.blur === 'function') a.blur(); }).catch(() => {});
+      await page.keyboard.press('Escape').catch(() => {});
+      await sleep(300);
+
+      const activeVid = await readActiveVid();
+      if (wantId && activeVid && activeVid !== wantId) {
+        return { ok: false, error: `当前播放的视频(${activeVid})不是要分享的那条(${wantId})，改走接口分享` };
+      }
+
+      let shareBtn = page.locator('[data-e2e="feed-active-video"] [data-e2e="video-player-share"]').first();
+      if (!(await shareBtn.isVisible({ timeout: 800 }).catch(() => false))) {
+        shareBtn = page.locator('[data-e2e="video-player-share"]').first();
+      }
+      if (!(await shareBtn.isVisible({ timeout: 800 }).catch(() => false))) {
+        return { ok: false, error: '当前页面找不到视频下方的分享按钮' };
+      }
+      await shareBtn.hover({ timeout: 2000 }).catch(() => {});
+      let panelUp = await page.locator('[data-userid]').first().waitFor({ state: 'visible', timeout: 3500 }).then(() => true).catch(() => false);
+      if (!panelUp) {
+        await shareBtn.click({ timeout: 2000 }).catch(() => {});
+        panelUp = await page.locator('[data-userid]').first().waitFor({ state: 'visible', timeout: 3500 }).then(() => true).catch(() => false);
+      }
+      if (!panelUp) return { ok: false, error: '分享面板没有弹出来' };
+
+      // 定位目标：私聊优先按 userId，其次按昵称/群名；列表里没有就用面板搜索框搜
+      let target = null;
+      if (targetType !== 'group' && targetId) {
+        const byId = page.locator(`[data-userid="${xq(targetId)}"]`).first();
+        if (await byId.isVisible({ timeout: 600 }).catch(() => false)) target = byId;
+      }
+      if (!target && targetName) {
+        const byName = panelBtnByName(targetName);
+        if (await byName.isVisible({ timeout: 600 }).catch(() => false)) target = byName;
+      }
+      if (!target && targetName) {
+        const search = page.locator('xpath=//*[@data-userid]/ancestor::div[.//input[@placeholder="搜索"]][1]//input[@placeholder="搜索"]').first();
+        if (await search.isVisible({ timeout: 800 }).catch(() => false)) {
+          await search.fill(String(targetName)).catch(() => {});
+          await sleep(1500);
+          const byName = panelBtnByName(targetName);
+          if (await byName.isVisible({ timeout: 1500 }).catch(() => false)) target = byName;
+        }
+      }
+      if (!target) {
+        await page.mouse.move(300, 300).catch(() => {});
+        return { ok: false, error: `分享面板里找不到「${targetName || targetId}」` };
+      }
+
+      const before = (await target.innerText().catch(() => '')).trim();
+      if (before !== '捎句话') {
+        await target.click({ timeout: 2500 });
+        let changed = false;
+        for (let i = 0; i < 12 && !changed; i += 1) {
+          await sleep(250);
+          const t = (await target.innerText().catch(() => '')).trim();
+          const toast = await page.getByText('分享成功', { exact: true }).first().isVisible().catch(() => false);
+          changed = t === '捎句话' || toast;
+        }
+        if (!changed) {
+          await page.mouse.move(300, 300).catch(() => {});
+          return { ok: false, error: '点了分享但没看到「分享成功」' };
+        }
+      }
+
+      let commentarySent = false;
+      const note = String(commentary || '').trim();
+      if (note) {
+        await target.click({ timeout: 2500 }).catch(() => {});
+        const editor = page.locator('[data-slate-editor="true"][contenteditable="true"]').last();
+        if (await editor.isVisible({ timeout: 4000 }).catch(() => false)) {
+          await editor.click({ timeout: 2000 }).catch(() => {});
+          await page.keyboard.insertText(note.slice(0, 300));
+          await sleep(300);
+          await page.keyboard.press('Enter');
+          await sleep(1200);
+          const left = (await editor.innerText().catch(() => '')).replace(/[​\s]/g, '');
+          commentarySent = left.length === 0;
+        }
+        // 关掉右侧聊天框，回到刷视频状态
+        await page.keyboard.press('Escape').catch(() => {});
+        await sleep(400);
+        if (await editor.isVisible({ timeout: 400 }).catch(() => false)) {
+          const closeBtn = page.locator('xpath=//*[@data-slate-editor="true"]/ancestor::div[.//*[name()="svg"]][last()]//*[contains(@class,"close") or contains(@class,"Close")]').first();
+          await closeBtn.click({ timeout: 1500 }).catch(() => {});
+        }
+      }
+      await page.mouse.move(300, 300).catch(() => {});
+
+      store.appendActivity({
+        level: 'ok',
+        category: 'share',
+        message: `已点分享按钮把视频分享给${targetType === 'group' ? '群聊' : '好友'}「${targetName || targetId}」${note ? (commentarySent ? '，并捎了句话' : '（捎句话没发出去）') : ''}`,
+        detail: activeVid ? `https://www.douyin.com/video/${activeVid}` : String(videoUrl || ''),
+      });
+      return { ok: true, mode: 'browser_button', videoId: activeVid || wantId, commentarySent };
+    } catch (e) {
+      await page.mouse.move(300, 300).catch(() => {});
+      return { ok: false, error: `点分享按钮失败：${e?.message || e}` };
+    }
+  }
+
+  function shareCurrentVideoViaBrowser(opts = {}) {
+    const run = imSendLock.then(() => _shareCurrentVideoViaBrowserImpl(opts));
+    imSendLock = run.catch(() => {});
+    return run;
+  }
+
   function sendImMessageViaBrowser(opts = {}) {
     const run = imSendLock.then(() => _sendImMessageViaBrowserImpl(opts));
     imSendLock = run.catch(() => {});
@@ -1806,5 +1958,6 @@ export function createDouyinBrowserBridge({ browserProfileDir, store }) {
     interactCurrentVideo,
     postCommentInBrowser,
     sendImMessageViaBrowser,
+    shareCurrentVideoViaBrowser,
   };
 }
